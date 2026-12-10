@@ -6,7 +6,7 @@ Park only (keys, faucet, approval). Steps 4–6 can be handed to the agent once
 Park gives the go-ahead and the key names.
 
 **Preconditions (done in phase 1–2):** toolchain v1.8.0 installed, realm code
-+ 8 tests passing (`scripts/check.sh`), deploy script + seed script ready.
++ 11 tests passing (`scripts/check.sh`), deploy script + seed script ready.
 **Deadline:** submit by **2026-12-17**; hard deadline **2026-12-18 10:00 KST**.
 
 ## Step 0 — Before you start (Park, ~2 min)
@@ -37,7 +37,7 @@ cd ~/workspace/hackathons/gnome-tavern
 TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --simulate
 ```
 
-✅ Success: key found, balance OK, `gno test` 8/8, `gno lint` clean, and the
+✅ Success: key found, balance OK, `gno test` 11/11, `gno lint` clean, and the
 simulation completes with no broadcast. Nothing is spent.
 ❌ Test failure → run `scripts/check.sh` and fix before proceeding; do not
 broadcast a failing build.

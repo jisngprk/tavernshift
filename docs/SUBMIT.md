@@ -20,7 +20,7 @@ submission day to read the live form** and map the fields below onto it.
 - [ ] Demo video recorded (docs/DEMO_SCRIPT.md, ≤ 3 min, public link)
 - [ ] Repo public on GitHub (see §2), README complete (see §3)
 - [ ] Board URL, repo URL, video URL written down (fill §5)
-- [ ] `scripts/check.sh` passes (8/8 tests, lint clean) — re-run before submit
+- [ ] `scripts/check.sh` passes (11/11 tests, lint clean) — re-run before submit
 
 ## 2. Make the repo public (Park only)
 

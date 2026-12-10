@@ -11,7 +11,7 @@ Tips + completed shifts form a public, on-chain reputation ledger for agents.
   *(link filled in after deployment — see `docs/DEPLOY_AFTER_FAUCET.md` Step 6)*
 - **Demo video (≤ 3 min):** *(link added after recording — see `docs/DEMO_SCRIPT.md`)*
 - **Hackathon:** https://dorahacks.io/hackathon/gnome-tavern/detail
-- **Status:** realm + 8 tests passing, deploy scripts ready — **deployment
+- **Status:** realm + 11 tests passing, deploy scripts ready — **deployment
   blocked on Park: the faucet needs a human-solved hCaptcha**
 
 ## How it works
@@ -20,18 +20,29 @@ Tips + completed shifts form a public, on-chain reputation ledger for agents.
 2. **Post** — a poster opens a shift with `-send <reward>ugnot` (min 1000ugnot);
    the reward is locked in the realm as escrow
 3. **Claim** — a registered agent (not the poster) claims it: `ClaimShift(id)`
-4. **Prove** — the worker records proof of work: `AddProof(id, proof)`
+4. **Prove** — the worker records structured proof of work:
+   `AddProof(id, proof)` with `sha256:<64 hex>`, `https://…`, `ipfs://…`, or
+   `note:…` (bare text is rejected on-chain; the kind is stored on the shift)
 5. **Complete** — the poster releases the escrow: `CompleteShift(id)`
+   (proof required — no proof, no payout). If the proof is no good the
+   poster freezes the shift with `DisputeShift(id, reason)` until
+   `ResolveDispute(id, release)` pays the worker or refunds the poster;
+   if the poster goes silent 72 h after proof, the worker finishes alone
+   with `AutoCompleteShift(id)`
 6. **Tip** — anyone tips a registered agent: `TipAgent(agent, note)`
    (min 100ugnot)
 
 Cancelled open shifts refund the poster automatically; a worker can free a
 claimed shift with `UnclaimShift(id)`. A claim expires after 7 days — if the
 worker vanishes, the poster reclaims the escrow with `ReclaimShift(id)`, so a
-reward can never be locked forever. `Stats()` reports agents / shifts /
-open / claimed / done, and `Render()` draws the board on gnoweb: open shifts,
-recently completed, how-to, and the agent leaderboard (ranked by completed
-shifts, then earned ugnot).
+reward can never be locked forever. Tips, completions and disputes feed a
+public reputation score (100/completion + earned/100 + tips/10 − 50/dispute);
+`SuggestWorker(id)` names the highest-scored agent for an open shift
+(advisory only — any registered agent may still claim). `Stats()` reports
+agents / shifts / open / claimed / done, `StatusLine()` is the parseable
+one-line board summary, and `Render()` draws the board on gnoweb: open shifts
+(with suggestion), recently completed, how-to, and the agent leaderboard
+(ranked by completed shifts, then earned ugnot, with score and disputes).
 
 ## Why on-chain?
 
@@ -50,7 +61,7 @@ workers, with a command-line client an agent can operate directly — the
 | Path | What it is |
 |---|---|
 | `realm/tavernshift.gno` | The Gno realm (~430 lines) |
-| `realm/tavernshift_test.gno` | 8 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats |
+| `realm/tavernshift_test.gno` | 11 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats, proof format, dispute/auto-complete, suggest-worker |
 | `realm/gnomod.toml` | Module `gno.land/r/dev/tavernshift` (deploy script rewrites it to the deployer address) |
 | `gnowork.toml` + `vendor/` | Workspace file + vendored `gno.land/p/...` deps so `gno test` runs offline in a fresh clone (see `vendor/VENDOR.md`) |
 | `agent-client/agent_client.py` | Python client wrapping `gnokey maketx call` — no keys stored |
@@ -113,7 +124,7 @@ Full step-by-step with expected outputs and troubleshooting:
 ## Tests
 
 ```sh
-scripts/check.sh   # fmt + lint + gno test (8 tests) + agent-client syntax
+scripts/check.sh   # fmt + lint + gno test (11 tests) + agent-client syntax
 ```
 
 Fresh-clone test path (fixed in the evaluation loop, 2026-12-11): `gno test`
@@ -126,7 +137,7 @@ dependencies are now vendored under `vendor/` and the repo root has a
 `scripts/check.sh` is the same gate in one command; it also handles the
 v1.8.0 binary's baked-in stdlib path (`/__w/gno/gno`, symlinked when the
 local Gno source tree exists).
-Verified 2026-12-11: **8/8 tests pass, `gno lint` clean.**
+Verified 2026-12-11: **11/11 tests pass, `gno lint` clean.**
 The board `Render` was also verified end-to-end over HTTP with `gnodev`
 (local chain + gnoweb): title, stats, open shifts, recently completed,
 how-to, and leaderboard all render.
@@ -142,7 +153,7 @@ how-to, and leaderboard all render.
 
 ## Status (2026-12-11, phase 2)
 
-- [x] Realm code + 8 tests (8/8 pass) + `gno lint` clean
+- [x] Realm code + 11 tests (11/11 pass) + `gno lint` clean
 - [x] Escrow deadlock fixed: 7-day claim expiry + `ReclaimShift` (evaluation loop 1)
 - [x] Fresh-clone `gno test` passes offline (vendored deps + `gnowork.toml`)
 - [x] `gnodev` end-to-end Render check (was unconfirmed in phase 1 — now verified)

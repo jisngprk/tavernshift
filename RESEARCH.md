@@ -1,5 +1,10 @@
 # Gnome Tavern Hackathon — Research + Build Report
 
+> **Phase-1 스냅샷 주의 (루프 2, 2026-12-11 추가):** 이 파일은 2026-12-11 1차 리서치 당시의
+> 기록이다. 아래 §4의 "테스트 3/3" 등은 phase-1 시점 숫자이며, **현재 상태는 README.md가
+> 기준이다: 테스트 11/11 통과, 구조화 proof·분쟁/자동완료·평판 매칭 포함 (PHASE2.md §9
+> LOOP 2 참조).** 마감·상금·심사 기준 등 대회 사실(§1)은 2차 출처 교차검증 상태 그대로이다.
+
 - **대회:** Gnome Tavern Hackathon, Gno.land × DoraHacks
 - **공식 페이지:** https://dorahacks.io/hackathon/gnome-tavern/detail
 - **리서치일:** 2026-12-11 (마감까지 7일)

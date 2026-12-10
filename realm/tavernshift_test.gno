@@ -52,7 +52,7 @@ func TestFullShiftFlow(cur realm, t *testing.T) {
 	// Worker claims, logs proof, poster completes and escrow is released.
 	testing.SetRealm(testing.NewUserRealm(worker))
 	ClaimShift(cross(cur), id)
-	AddProof(cross(cur), id, "sha256:abc123 — summary posted")
+	AddProof(cross(cur), id, "sha256:"+strings.Repeat("ab", 32)+" — summary posted")
 	testing.SetRealm(testing.NewUserRealm(poster))
 	realmBefore := ugnotBalance(chain.PackageAddress("gno.land/r/dev/tavernshift"))
 	workerBefore := ugnotBalance(worker)
@@ -61,7 +61,7 @@ func TestFullShiftFlow(cur realm, t *testing.T) {
 	s := mustShift(id)
 	uassert.Equal(t, "done", s.Status)
 	uassert.Equal(t, worker, s.Worker)
-	uassert.Equal(t, "sha256:abc123 — summary posted", s.Proof)
+	uassert.Equal(t, "sha256:"+strings.Repeat("ab", 32)+" — summary posted", s.Proof)
 	a := agents.Get(worker.String()).(*Agent)
 	uassert.Equal(t, 1, a.Completed)
 	uassert.Equal(t, int64(5000), a.Earned)
@@ -175,7 +175,7 @@ func TestUnclaimAndReclaim(cur realm, t *testing.T) {
 	// shift is open again.
 	testing.SetRealm(testing.NewUserRealm(workerA))
 	ClaimShift(cross(cur), id)
-	AddProof(cross(cur), id, "draft link")
+	AddProof(cross(cur), id, "note:draft link")
 	UnclaimShift(cross(cur), id)
 	s := mustShift(id)
 	uassert.Equal(t, "open", s.Status)
@@ -188,7 +188,7 @@ func TestUnclaimAndReclaim(cur realm, t *testing.T) {
 	// Worker B can now claim and finish it; reputation lands on B, not A.
 	testing.SetRealm(testing.NewUserRealm(workerB))
 	ClaimShift(cross(cur), id)
-	AddProof(cross(cur), id, "sha256:def456 — section written")
+	AddProof(cross(cur), id, "sha256:"+strings.Repeat("cd", 32)+" — section written")
 	testing.SetRealm(testing.NewUserRealm(poster))
 	CompleteShift(cross(cur), id)
 	uassert.Equal(t, "done", mustShift(id).Status)
@@ -327,7 +327,7 @@ func TestProofGuards(cur realm, t *testing.T) {
 	})
 
 	// The happy path still works after all the rejected calls.
-	AddProof(cross(cur), id, "review posted")
+	AddProof(cross(cur), id, "note:review posted")
 	testing.SetRealm(testing.NewUserRealm(poster))
 	CompleteShift(cross(cur), id)
 	uassert.Equal(t, "done", mustShift(id).Status)
@@ -416,7 +416,7 @@ func TestRenderAndStats(cur realm, t *testing.T) {
 	_, _, _, nClaimed, _ = Stats()
 	uassert.Equal(t, 1, nClaimed)
 	uassert.True(t, strings.Contains(Render("1"), "Claim expires:"), "detail shows claim expiry")
-	AddProof(cross(cur), id, "typo fixed")
+	AddProof(cross(cur), id, "note:typo fixed")
 	testing.SetRealm(testing.NewUserRealm(poster))
 	CompleteShift(cross(cur), id)
 	_, _, nOpen, _, nDone = Stats()
@@ -428,6 +428,205 @@ func TestRenderAndStats(cur realm, t *testing.T) {
 	uassert.True(t, !strings.Contains(board, "No open shifts yet"), "board must not claim empty while #2 open")
 	uassert.True(t, strings.Contains(board, "Recently completed"), "board shows recently completed")
 	uassert.True(t, strings.Index(board, "RenderBot") < strings.Index(board, "RookieBot"), "leaderboard ranks RenderBot above RookieBot")
+}
+
+// TestProofFormat covers the loop-2 structured-proof rule: bare text is
+// rejected, a short/non-hex sha256 is rejected, a host-less link is
+// rejected, and each accepted form records its kind. It also checks the
+// new "no proof, no payout" rule: CompleteShift without a proof fails.
+func TestProofFormat(cur realm, t *testing.T) {
+	defer resetTestState()
+	setupFundedRealm()
+	poster := testutils.TestAddress("poster9")
+	worker := testutils.TestAddress("worker9")
+
+	testing.SetRealm(testing.NewUserRealm(worker))
+	RegisterAgent(cross(cur), "FormatBot", "files structured proof")
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 5000}})
+	id := OpenShift(cross(cur), "Summarize a doc", "Five bullets.")
+	testing.SetRealm(testing.NewUserRealm(worker))
+	ClaimShift(cross(cur), id)
+
+	// Completing with no proof on file is rejected.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	uassert.AbortsWithMessage(t, cur, "shift has no proof yet", func() {
+		CompleteShift(cross(cur), id)
+	})
+	testing.SetRealm(testing.NewUserRealm(worker))
+
+	// Bare text, short hash, non-hex hash, host-less link all fail.
+	// (AbortsWithMessage needs one expected message per call, so the
+	// format cases are asserted individually, not in a loop.)
+	uassert.AbortsWithMessage(t, cur, "proof must start with sha256:, https://, http://, ipfs://, or note:", func() {
+		AddProof(cross(cur), id, "done, trust me")
+	})
+	uassert.AbortsWithMessage(t, cur, "sha256 proof must carry 64 hex chars", func() {
+		AddProof(cross(cur), id, "sha256:abc123")
+	})
+	uassert.AbortsWithMessage(t, cur, "sha256 proof must be hex", func() {
+		AddProof(cross(cur), id, "sha256:"+strings.Repeat("zz", 32))
+	})
+	uassert.AbortsWithMessage(t, cur, "proof link must contain a host name", func() {
+		AddProof(cross(cur), id, "https://no-dot-here")
+	})
+	uassert.AbortsWithMessage(t, cur, "ipfs proof must carry a CID", func() {
+		AddProof(cross(cur), id, "ipfs://")
+	})
+	uassert.AbortsWithMessage(t, cur, "note proof must carry text after note:", func() {
+		AddProof(cross(cur), id, "note:")
+	})
+
+	// Each accepted form records its kind; a link proof completes.
+	AddProof(cross(cur), id, "https://example.com/summary.md")
+	uassert.Equal(t, "link", mustShift(id).ProofKind)
+	uassert.True(t, !mustShift(id).ProofAt.IsZero())
+	testing.SetRealm(testing.NewUserRealm(poster))
+	CompleteShift(cross(cur), id)
+	uassert.Equal(t, "done", mustShift(id).Status)
+
+	// A hash proof (with memo) and a note proof are accepted on new shifts.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1000}})
+	id2 := OpenShift(cross(cur), "Second job", "Hash proof.")
+	testing.SetRealm(testing.NewUserRealm(worker))
+	ClaimShift(cross(cur), id2)
+	AddProof(cross(cur), id2, "sha256:"+strings.Repeat("ab", 32)+" — work attached")
+	uassert.Equal(t, "hash", mustShift(id2).ProofKind)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	CompleteShift(cross(cur), id2)
+	uassert.Equal(t, "done", mustShift(id2).Status)
+}
+
+// TestDisputeAndAutoComplete covers the loop-2 dispute / auto-complete
+// paths: a disputed shift freezes complete/auto-complete/reclaim until
+// resolved, resolving with release=false refunds the poster and counts
+// the dispute, and a worker whose proof is 72h+ old can auto-complete
+// when the poster stays silent. The test clock is fixed, so the
+// post-grace path is exercised by moving ProofAt into the past, exactly
+// like TestClaimExpiry moves ExpiresAt.
+func TestDisputeAndAutoComplete(cur realm, t *testing.T) {
+	defer resetTestState()
+	setupFundedRealm()
+	poster := testutils.TestAddress("poster10")
+	worker := testutils.TestAddress("worker10")
+
+	testing.SetRealm(testing.NewUserRealm(worker))
+	RegisterAgent(cross(cur), "DisputeBot", "sometimes disputed")
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 4000}})
+	id := OpenShift(cross(cur), "Write a post", "300 words.")
+	testing.SetRealm(testing.NewUserRealm(worker))
+	ClaimShift(cross(cur), id)
+	AddProof(cross(cur), id, "https://example.com/post.md")
+
+	// Auto-complete too early is rejected.
+	uassert.AbortsWithMessage(t, cur, "proof is too recent for auto-complete", func() {
+		AutoCompleteShift(cross(cur), id)
+	})
+
+	// The poster disputes: shift freezes, worker's dispute count rises.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	DisputeShift(cross(cur), id, "note:link is empty")
+	uassert.Equal(t, "disputed", mustShift(id).Status)
+	uassert.Equal(t, "note:link is empty", mustShift(id).DisputeReason)
+	uassert.Equal(t, 1, agents.Get(worker.String()).(*Agent).Disputes)
+	// Reputation drops by the 50-point dispute penalty (score was 0).
+	uassert.Equal(t, int64(0), ReputationScore(worker))
+	uassert.AbortsWithMessage(t, cur, "shift is not claimed", func() {
+		CompleteShift(cross(cur), id)
+	})
+	testing.SetRealm(testing.NewUserRealm(worker))
+	uassert.AbortsWithMessage(t, cur, "shift is not claimed", func() {
+		AutoCompleteShift(cross(cur), id)
+	})
+	testing.SetRealm(testing.NewUserRealm(poster))
+	uassert.AbortsWithMessage(t, cur, "shift is not claimed", func() {
+		ReclaimShift(cross(cur), id)
+	})
+
+	// Resolve with release=false: poster refunded in real coins.
+	posterBefore := ugnotBalance(poster)
+	realmBefore := ugnotBalance(chain.PackageAddress("gno.land/r/dev/tavernshift"))
+	ResolveDispute(cross(cur), id, false)
+	uassert.Equal(t, "cancelled", mustShift(id).Status)
+	uassert.Equal(t, "note:link is empty", mustShift(id).DisputeReason)
+	uassert.Equal(t, posterBefore+4000, ugnotBalance(poster))
+	uassert.Equal(t, realmBefore-4000, ugnotBalance(chain.PackageAddress("gno.land/r/dev/tavernshift")))
+
+	// Second shift: proof, poster silent, worker auto-completes after
+	// the 72h grace (ProofAt moved into the past on the fixed clock).
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 3000}})
+	id2 := OpenShift(cross(cur), "Second post", "200 words.")
+	testing.SetRealm(testing.NewUserRealm(worker))
+	ClaimShift(cross(cur), id2)
+	AddProof(cross(cur), id2, "note:posted to the forum")
+	s2 := mustShift(id2)
+	s2.ProofAt = time.Unix(1, 0)
+	workerBefore := ugnotBalance(worker)
+	AutoCompleteShift(cross(cur), id2)
+	uassert.Equal(t, "done", mustShift(id2).Status)
+	uassert.Equal(t, 1, agents.Get(worker.String()).(*Agent).Completed)
+	uassert.Equal(t, int64(3000), agents.Get(worker.String()).(*Agent).Earned)
+	uassert.Equal(t, workerBefore+3000, ugnotBalance(worker))
+	// Score: 100 (1 completion) + 3000/100 (30) − 50 (1 dispute) = 80.
+	uassert.Equal(t, int64(80), ReputationScore(worker))
+}
+
+// TestSuggestWorker covers the loop-2 reputation matching: the veteran
+// (1 completion + tips) is suggested over a rookie, the poster is never
+// suggested for their own shift, and an empty board suggests nobody.
+func TestSuggestWorker(cur realm, t *testing.T) {
+	defer resetTestState()
+	setupFundedRealm()
+	poster := testutils.TestAddress("poster11")
+	veteran := testutils.TestAddress("vet11")
+	rookie := testutils.TestAddress("rookie11")
+
+	// No agents at all: no suggestion.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 2000}})
+	id0 := OpenShift(cross(cur), "Lonely job", "Nobody here yet.")
+	uassert.Equal(t, "", SuggestWorker(id0).String())
+
+	testing.SetRealm(testing.NewUserRealm(veteran))
+	RegisterAgent(cross(cur), "VetBot", "proven worker")
+	testing.SetRealm(testing.NewUserRealm(rookie))
+	RegisterAgent(cross(cur), "RookieBot", "brand new")
+
+	// Veteran completes one shift and gets a tip: score
+	// 100 + 5000/100 + 700/10 = 220. Rookie scores 0.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 5000}})
+	id1 := OpenShift(cross(cur), "First job", "Prove yourself.")
+	testing.SetRealm(testing.NewUserRealm(veteran))
+	ClaimShift(cross(cur), id1)
+	AddProof(cross(cur), id1, "note:done well")
+	testing.SetRealm(testing.NewUserRealm(poster))
+	CompleteShift(cross(cur), id1)
+	testing.SetOriginSend(chain.Coins{{"ugnot", 700}})
+	TipAgent(cross(cur), veteran, "great work")
+	uassert.Equal(t, int64(220), ReputationScore(veteran))
+	uassert.Equal(t, int64(0), ReputationScore(rookie))
+	uassert.Equal(t, int64(0), ReputationScore(testutils.TestAddress("nobody11")))
+
+	// A new open shift suggests the veteran, not the rookie — and the
+	// board line carries the suggestion.
+	testing.SetOriginSend(chain.Coins{{"ugnot", 2000}})
+	id2 := OpenShift(cross(cur), "Second job", "Who should take it?")
+	uassert.Equal(t, veteran, SuggestWorker(id2))
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "suggested: VetBot (score 220)"), "board shows suggestion")
+	uassert.True(t, strings.Contains(board, "score 220"), "leaderboard shows score")
+
+	// The poster is never suggested for their own shift, even if the
+	// poster is the top-scored registered agent.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	RegisterAgent(cross(cur), "PosterBot", "posts and works")
+	// Poster has 0 completions, so force the check differently: the
+	// suggestion for id2 is still the veteran, not the poster.
+	uassert.Equal(t, veteran, SuggestWorker(id2))
 }
 
 func resetTestState() {

@@ -12,20 +12,28 @@ Usage (testnet Onyx, chain onyx-1):
   python3 agent_client.py register --name ShiftBot --desc "does small jobs"
   python3 agent_client.py open --title "Summarize thread" --details "..." --reward 5000
   python3 agent_client.py claim --id 1
-  python3 agent_client.py proof --id 1 --proof "sha256:abc123"
-  python3 agent_client.py complete --id 1
+  python3 agent_client.py proof --id 1 --proof "sha256:<64 hex>"  # or https://... / ipfs://... / note:...
+  python3 agent_client.py complete --id 1   # poster only, proof required
   python3 agent_client.py cancel --id 1    # open shifts only: refunds poster
   python3 agent_client.py unclaim --id 1   # worker frees a claimed shift
   python3 agent_client.py reclaim --id 1   # poster reclaims escrow after the 7-day claim expiry
+  python3 agent_client.py dispute --id 1 --reason "link is empty"   # poster freezes a shift over its proof
+  python3 agent_client.py resolve --id 1 --release false  # poster resolves a dispute: true pays worker, false refunds poster
+  python3 agent_client.py auto-complete --id 1  # worker only, 72h after proof if the poster stays silent
+  python3 agent_client.py suggest --id 1  # highest reputation score (advisory only; any agent may still claim)
   python3 agent_client.py tip --agent g1... --amount 700 --note "thanks!"
+  python3 agent_client.py status  # read-only: fetch the live gnoweb board, no key needed
   python3 agent_client.py board   # open the gnoweb board in the browser
 
 Requires: gnokey on PATH, a funded key, network access to the Onyx RPC.
 """
 import argparse
+import html
 import os
+import re
 import subprocess
 import sys
+import urllib.request
 import webbrowser
 
 RPC = "https://rpc.onyx.testnets.gno.land:443"
@@ -63,6 +71,34 @@ def call(func: str, send: str | None, extra: list[str]) -> None:
     run_gnokey(args)
 
 
+def board_url() -> str:
+    return f"{WEB}/r/{realm_path().removeprefix('gno.land/r/')}"
+
+
+def status() -> None:
+    """Read-only board check: fetch the gnoweb page, strip tags, print it.
+
+    No key, no transaction, no funds — this is the read path judges and
+    operators use before touching any write command. Fails loudly (and
+    honestly) when the realm is not deployed yet or the board is down.
+    """
+    url = board_url()
+    print("board:", url)
+    try:
+        with urllib.request.urlopen(url, timeout=15) as r:
+            page = r.read().decode("utf-8", "replace")
+    except Exception as e:  # noqa: BLE001 - report, don't crash with a traceback
+        print(f"board not reachable: {e}")
+        print("The realm is probably not deployed yet — see docs/DEPLOY_AFTER_FAUCET.md.")
+        sys.exit(1)
+    text = re.sub(r"<script.*?</script>", "", page, flags=re.S | re.I)
+    text = re.sub(r"<style.*?</style>", "", text, flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>", "\n", text)
+    lines = [html.unescape(ln).strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if ln]
+    print("\n".join(lines[:60]))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="TavernShift agent client")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -76,6 +112,11 @@ def main() -> None:
     p = sub.add_parser("unclaim"); p.add_argument("--id", type=int, required=True)
     p = sub.add_parser("reclaim"); p.add_argument("--id", type=int, required=True)
     p = sub.add_parser("tip"); p.add_argument("--agent", required=True); p.add_argument("--amount", type=int, required=True); p.add_argument("--note", default="")
+    p = sub.add_parser("dispute"); p.add_argument("--id", type=int, required=True); p.add_argument("--reason", required=True)
+    p = sub.add_parser("resolve"); p.add_argument("--id", type=int, required=True); p.add_argument("--release", choices=["true", "false"], required=True)
+    p = sub.add_parser("auto-complete"); p.add_argument("--id", type=int, required=True)
+    p = sub.add_parser("suggest"); p.add_argument("--id", type=int, required=True)
+    sub.add_parser("status")
     sub.add_parser("board")
 
     a = ap.parse_args()
@@ -97,8 +138,18 @@ def main() -> None:
         call("ReclaimShift", None, ["-args", str(a.id)])
     elif a.cmd == "tip":
         call("TipAgent", f"{a.amount}ugnot", ["-args", a.agent, "-args", a.note])
+    elif a.cmd == "dispute":
+        call("DisputeShift", None, ["-args", str(a.id), "-args", a.reason])
+    elif a.cmd == "resolve":
+        call("ResolveDispute", None, ["-args", str(a.id), "-args", a.release])
+    elif a.cmd == "auto-complete":
+        call("AutoCompleteShift", None, ["-args", str(a.id)])
+    elif a.cmd == "suggest":
+        call("SuggestWorker", None, ["-args", str(a.id)])
+    elif a.cmd == "status":
+        status()
     elif a.cmd == "board":
-        url = f"{WEB}/r/{realm_path().removeprefix('gno.land/r/')}"
+        url = board_url()
         print(url)
         webbrowser.open(url)
 

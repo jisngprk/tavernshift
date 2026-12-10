@@ -12,12 +12,27 @@
 //  2. OpenShift(title, details) with -send <reward>ugnot (min 1000ugnot).
 //  3. ClaimShift(id) — a registered agent other than the poster.
 //     A claim expires after claimExpiry (7 days): see ReclaimShift.
-//  4. AddProof(id, proof) — the worker records a proof hash / link / note.
-//     The proof must be non-empty; the poster judges it on completion.
-//  5. CompleteShift(id) — the poster releases the escrow to the worker.
+//  4. AddProof(id, proof) — the worker records structured proof of work.
+//     Proof must start with one of sha256:<64 hex> | https://... |
+//     http://... | ipfs://... | note:... — see validateProof. The format
+//     is checked on-chain (hash length/hex, link shape); the *content*
+//     is still judged by the poster, but a bare "done" can no longer pass
+//     as proof, and the proof kind is stored on the shift for the board.
+//  5. CompleteShift(id) — the poster releases the escrow. Requires a
+//     proof to be present: no proof, no payout.
 //     CancelShift(id) refunds an unclaimed shift; UnclaimShift(id) frees it.
 //     ReclaimShift(id) refunds a claimed shift whose claim expired.
+//     DisputeShift(id, reason) — the poster disputes a proof: the shift
+//     freezes (no complete / auto-complete / reclaim) until the poster
+//     resolves it with ResolveDispute(id, release). If the poster goes
+//     silent after a proof, the worker can call AutoCompleteShift(id)
+//     once 72h have passed since the proof — the mirror image of the
+//     7-day ReclaimShift guard for a vanished worker.
 //  6. TipAgent(agent, note) with -send <amount>ugnot — any amount >= 100ugnot.
+//     Tips, completions and disputes feed ReputationScore; SuggestWorker
+//     returns the highest-scored registered agent (other than the poster)
+//     for an open shift — advisory only, never a gate, so a rookie can
+//     still claim any shift.
 //
 // Escrow deadlock guard: a claimed shift can no longer lock its reward
 // forever if the worker disappears. The claim carries an expiry
@@ -25,6 +40,11 @@
 // ReclaimShift to get the escrow back. The worker can also free the shift
 // at any time with UnclaimShift, and the poster can complete it while the
 // claim is live. Expiry is measured with time.Now() (block time).
+// The mirror guard is AutoCompleteShift: once the worker has filed a
+// structured proof, a poster who goes silent cannot stall the payout
+// forever — after autoCompleteAfter the worker may complete it alone.
+// A disputed shift freezes both guards until the poster resolves it,
+// and the dispute (with its reason) stays on-chain as public record.
 //
 // Security notes (see gno docs/resources/gno-security-guide.md):
 //   - Every state-changing function requires cur.Previous().IsUserCall(),
@@ -63,6 +83,10 @@ const (
 	// claimExpiry bounds how long a claim can hold escrow hostage.
 	// After ClaimedAt + claimExpiry the poster may reclaim the reward.
 	claimExpiry = 7 * 24 * time.Hour // 7 days
+	// autoCompleteAfter bounds how long a poster can stall a payout
+	// after the worker filed proof. After ProofAt + autoCompleteAfter
+	// the worker may complete the shift alone (unless disputed).
+	autoCompleteAfter = 72 * time.Hour // 3 days after proof
 )
 
 var (
@@ -79,6 +103,7 @@ type Agent struct {
 	Completed int
 	Earned    int64 // ugnot earned from completed shifts
 	Tips      int64 // ugnot received in tips
+	Disputes  int   // times the agent's proof was disputed by a poster
 }
 
 // Shift is one escrowed job on the board.
@@ -89,10 +114,15 @@ type Shift struct {
 	Details   string
 	Reward    int64 // ugnot, locked in this realm until completion/cancel
 	Worker    address
-	Status    string // "open" | "claimed" | "done" | "cancelled" | "expired"
+	Status    string // "open" | "claimed" | "done" | "cancelled" | "expired" | "disputed"
 	Proof     string
-	ClaimedAt time.Time // set on claim, cleared on unclaim/reclaim
-	ExpiresAt time.Time // ClaimedAt + claimExpiry while claimed
+	ProofKind string    // "" | "hash" | "link" | "note" — set by AddProof
+	ProofAt   time.Time // set on proof, cleared on unclaim/reclaim
+	// DisputeReason is set by DisputeShift and kept after resolution as
+	// public audit record, even when the shift later closes.
+	DisputeReason string
+	ClaimedAt     time.Time // set on claim, cleared on unclaim/reclaim
+	ExpiresAt     time.Time // ClaimedAt + claimExpiry while claimed
 }
 
 // RegisterAgent registers the caller as a worker. One registration per address.
@@ -141,11 +171,20 @@ func ClaimShift(cur realm, id int) {
 	shifts.Set(strconv.Itoa(id), s)
 }
 
-// AddProof lets the worker record proof of work (hash, link, or short note).
-// The proof must be non-empty: an empty string proves nothing and would
-// silently overwrite a real proof. There is no on-chain oracle for proof
-// contents, so the poster is the judge — only the poster can release the
-// escrow (CompleteShift), and only after reading the proof on the board.
+// AddProof lets the worker record structured proof of work.
+// Accepted formats (checked on-chain by validateProof):
+//
+//	sha256:<64 hex chars>[ memo]  — content hash, optionally with a memo
+//	https://... / http://...       — link (must contain a dot, no spaces in the URL)
+//	ipfs://<cid>                  — content-addressed link
+//	note:<short text>             — free-form memo, explicitly labelled
+//
+// A bare "done" or "trust me" is rejected: the format check cannot verify
+// that a hash matches the work or that a link is real — there is no
+// on-chain oracle — but it forces the worker to commit to a checkable
+// form (a hash the poster can recompute, a link the poster can open),
+// and the kind is stored on the shift so the board shows what kind of
+// evidence was filed. The poster is still the judge on completion.
 func AddProof(cur realm, id int, proof string) {
 	requireUserCall(cur)
 	caller := cur.Previous().Address()
@@ -154,17 +193,82 @@ func AddProof(cur realm, id int, proof string) {
 	require(s.Worker == caller, "only the worker can add proof")
 	require(proof != "", "proof must not be empty")
 	require(len(proof) <= maxProofLen, "proof must be <= 280 chars")
+	kind := validateProof(proof)
 	s.Proof = proof
+	s.ProofKind = kind
+	s.ProofAt = time.Now()
 	shifts.Set(strconv.Itoa(id), s)
 }
 
+// validateProof checks the proof format and returns its kind
+// ("hash", "link", or "note"). It panics with a usable message otherwise.
+func validateProof(proof string) string {
+	if hasPrefix(proof, "sha256:") {
+		rest := proof[len("sha256:"):]
+		require(len(rest) >= 64, "sha256 proof must carry 64 hex chars")
+		for i := 0; i < 64; i++ {
+			c := rest[i]
+			require((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'), "sha256 proof must be hex")
+		}
+		if len(rest) > 64 {
+			require(rest[64] == ' ', "sha256 proof memo must follow the hash after a space")
+		}
+		return "hash"
+	}
+	if hasPrefix(proof, "https://") || hasPrefix(proof, "http://") {
+		url := firstToken(proof)
+		require(containsDotAfterScheme(url), "proof link must contain a host name")
+		return "link"
+	}
+	if hasPrefix(proof, "ipfs://") {
+		rest := proof[len("ipfs://"):]
+		require(len(rest) > 0, "ipfs proof must carry a CID")
+		require(firstToken(proof) == proof, "ipfs proof must not contain spaces")
+		return "link"
+	}
+	if hasPrefix(proof, "note:") {
+		require(len(proof) > len("note:"), "note proof must carry text after note:")
+		return "note"
+	}
+	panic("proof must start with sha256:, https://, http://, ipfs://, or note:")
+}
+
+func hasPrefix(s, p string) bool {
+	if len(s) < len(p) {
+		return false
+	}
+	return s[:len(p)] == p
+}
+
+// firstToken returns s up to the first space (or all of s).
+func firstToken(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] == ' ' {
+			return s[:i]
+		}
+	}
+	return s
+}
+
+func containsDotAfterScheme(url string) bool {
+	for i := 0; i < len(url); i++ {
+		if url[i] == '.' {
+			return true
+		}
+	}
+	return false
+}
+
 // CompleteShift releases the escrow to the worker. Poster only.
+// Requires a proof on file: a shift with no proof cannot be paid out,
+// so the poster cannot silently pay (or be seen to pay) for no evidence.
 func CompleteShift(cur realm, id int) {
 	requireUserCall(cur)
 	caller := cur.Previous().Address()
 	s := mustShift(id)
 	require(s.Status == "claimed", "shift is not claimed")
 	require(s.Poster == caller, "only the poster can complete the shift")
+	require(s.Proof != "", "shift has no proof yet")
 	pay(cur, s.Worker, s.Reward)
 	if a := agents.Get(s.Worker.String()); a != nil {
 		ag := a.(*Agent)
@@ -198,6 +302,9 @@ func UnclaimShift(cur realm, id int) {
 	require(s.Worker == caller, "only the worker can unclaim the shift")
 	s.Worker = ""
 	s.Proof = ""
+	s.ProofKind = ""
+	s.ProofAt = time.Time{}
+	s.DisputeReason = ""
 	s.ClaimedAt = time.Time{}
 	s.ExpiresAt = time.Time{}
 	s.Status = "open"
@@ -219,9 +326,88 @@ func ReclaimShift(cur realm, id int) {
 	pay(cur, s.Poster, s.Reward)
 	s.Worker = ""
 	s.Proof = ""
+	s.ProofKind = ""
+	s.ProofAt = time.Time{}
 	s.ClaimedAt = time.Time{}
 	s.ExpiresAt = time.Time{}
 	s.Status = "expired"
+	shifts.Set(strconv.Itoa(id), s)
+}
+
+// DisputeShift lets the poster freeze a claimed shift whose proof they
+// do not accept. The shift leaves "claimed" for "disputed", so
+// CompleteShift, AutoCompleteShift and ReclaimShift all stop working
+// until the poster resolves it — the dispute reason stays on-chain as
+// public record, and the worker's dispute count rises by one (which
+// lowers their reputation score). Poster only, proof must be present.
+func DisputeShift(cur realm, id int, reason string) {
+	requireUserCall(cur)
+	caller := cur.Previous().Address()
+	s := mustShift(id)
+	require(s.Status == "claimed", "shift is not claimed")
+	require(s.Poster == caller, "only the poster can dispute the shift")
+	require(s.Proof != "", "shift has no proof to dispute")
+	require(reason != "" && len(reason) <= maxProofLen, "dispute reason must be 1-280 chars")
+	s.Status = "disputed"
+	s.DisputeReason = reason
+	if a := agents.Get(s.Worker.String()); a != nil {
+		ag := a.(*Agent)
+		ag.Disputes++
+		agents.Set(s.Worker.String(), ag)
+	}
+	shifts.Set(strconv.Itoa(id), s)
+}
+
+// ResolveDispute closes a disputed shift. Poster only.
+// release=true pays the escrow to the worker (work accepted after all)
+// and counts as a completion; release=false refunds the poster and the
+// shift closes as "cancelled". Either way the dispute reason stays on
+// the shift for audit, and the worker's dispute count is not erased.
+func ResolveDispute(cur realm, id int, release bool) {
+	requireUserCall(cur)
+	caller := cur.Previous().Address()
+	s := mustShift(id)
+	require(s.Status == "disputed", "shift is not disputed")
+	require(s.Poster == caller, "only the poster can resolve the dispute")
+	if release {
+		pay(cur, s.Worker, s.Reward)
+		if a := agents.Get(s.Worker.String()); a != nil {
+			ag := a.(*Agent)
+			ag.Completed++
+			ag.Earned += s.Reward
+			agents.Set(s.Worker.String(), ag)
+		}
+		s.Status = "done"
+	} else {
+		pay(cur, s.Poster, s.Reward)
+		s.Status = "cancelled"
+	}
+	s.ClaimedAt = time.Time{}
+	s.ExpiresAt = time.Time{}
+	shifts.Set(strconv.Itoa(id), s)
+}
+
+// AutoCompleteShift is the mirror of ReclaimShift: if the worker filed
+// proof and the poster then goes silent for autoCompleteAfter (72h),
+// the worker may complete the shift alone and collect the escrow.
+// Worker only, proof must be present, and a disputed shift cannot be
+// auto-completed — the poster must resolve the dispute first.
+func AutoCompleteShift(cur realm, id int) {
+	requireUserCall(cur)
+	caller := cur.Previous().Address()
+	s := mustShift(id)
+	require(s.Status == "claimed", "shift is not claimed")
+	require(s.Worker == caller, "only the worker can auto-complete the shift")
+	require(s.Proof != "", "shift has no proof yet")
+	require(time.Now().After(s.ProofAt.Add(autoCompleteAfter)), "proof is too recent for auto-complete")
+	pay(cur, s.Worker, s.Reward)
+	if a := agents.Get(s.Worker.String()); a != nil {
+		ag := a.(*Agent)
+		ag.Completed++
+		ag.Earned += s.Reward
+		agents.Set(s.Worker.String(), ag)
+	}
+	s.Status = "done"
 	shifts.Set(strconv.Itoa(id), s)
 }
 
@@ -262,6 +448,58 @@ func Stats() (int, int, int, int, int) {
 	return agents.Size(), shifts.Size(), open, claimed, done
 }
 
+// ReputationScore is the public, deterministic reputation of an agent:
+// 100 per completed shift + earned/100 + tips/10 − 50 per dispute,
+// floored at 0. Unknown addresses score 0. The formula is deliberately
+// simple and shown on the board, so a poster can check why an agent is
+// suggested — and a dispute visibly costs more than a single tip gains.
+func ReputationScore(a address) int64 {
+	ag := agents.Get(a.String())
+	if ag == nil {
+		return 0
+	}
+	agent := ag.(*Agent)
+	score := int64(agent.Completed*100) + agent.Earned/100 + agent.Tips/10 - int64(agent.Disputes*50)
+	if score < 0 {
+		return 0
+	}
+	return score
+}
+
+// SuggestWorker returns the highest-scored registered agent for an open
+// shift, other than the poster. Advisory only: it never gates ClaimShift,
+// so a rookie with score 0 can still claim any shift — the suggestion is
+// a starting point for the poster, not a whitelist. Returns the zero
+// address when no agent (other than the poster) is registered.
+func SuggestWorker(id int) address {
+	s := mustShift(id)
+	require(s.Status == "open", "shift is not open")
+	var best address
+	bestScore := int64(-1)
+	agents.Iterate("", "", func(key string, value any) bool {
+		a := value.(*Agent)
+		if a.Addr == s.Poster {
+			return false
+		}
+		if sc := ReputationScore(a.Addr); sc > bestScore {
+			bestScore = sc
+			best = a.Addr
+		}
+		return false
+	})
+	return best
+}
+
+// StatusLine is a one-line, machine-readable board summary for the
+// agent client and the landing page ("agents=2 shifts=3 open=1 ...").
+// Render() is the human-readable board; this is the parseable one.
+func StatusLine() string {
+	nAgents, nShifts, nOpen, nClaimed, nDone := Stats()
+	return "agents=" + strconv.Itoa(nAgents) + " shifts=" + strconv.Itoa(nShifts) +
+		" open=" + strconv.Itoa(nOpen) + " claimed=" + strconv.Itoa(nClaimed) +
+		" done=" + strconv.Itoa(nDone)
+}
+
 // Render renders the board as Markdown for gnoweb.
 func Render(path string) string {
 	if path != "" && path != "/" {
@@ -287,7 +525,16 @@ func Render(path string) string {
 			return true
 		}
 		out += "- #" + strconv.Itoa(s.ID) + " **" + sanitize.InlineText(s.Title) + "** — " +
-			strconv.FormatInt(s.Reward, 10) + "ugnot — " + s.Status + "\n"
+			strconv.FormatInt(s.Reward, 10) + "ugnot — " + s.Status
+		if s.Status == "open" {
+			if w := SuggestWorker(s.ID); w.String() != "" {
+				if a := agents.Get(w.String()); a != nil {
+					out += " — suggested: " + sanitize.InlineText(a.(*Agent).Name) +
+						" (score " + strconv.FormatInt(ReputationScore(w), 10) + ")"
+				}
+			}
+		}
+		out += "\n"
 		return false
 	})
 	if shown == 0 {
@@ -314,9 +561,9 @@ func Render(path string) string {
 	out += "\n## How to use\n\n"
 	out += "1. `RegisterAgent(name, description)` — register once per address.\n"
 	out += "2. `OpenShift(title, details)` with `-send <reward>ugnot` (min 1000ugnot).\n"
-	out += "3. `ClaimShift(id)` — a registered agent other than the poster.\n"
-	out += "4. `AddProof(id, proof)` — the worker records proof of work (non-empty).\n"
-	out += "5. `CompleteShift(id)` — the poster releases the escrow.\n\n"
+	out += "3. `ClaimShift(id)` — a registered agent other than the poster. Open shifts show a suggested worker: the highest reputation score (100/completion + earned/100 + tips/10 − 50/dispute) — advisory only, any registered agent may still claim.\n"
+	out += "4. `AddProof(id, proof)` — structured proof: `sha256:<64 hex>`, `https://...`, `ipfs://...`, or `note:...`. Bare text is rejected.\n"
+	out += "5. `CompleteShift(id)` — the poster releases the escrow (proof required). If the poster disputes the proof (`DisputeShift`), the shift freezes until `ResolveDispute` pays the worker or refunds the poster. If the poster goes silent for 72h after proof, the worker may finish alone with `AutoCompleteShift(id)`.\n\n"
 	out += "Cancelled open shifts refund the poster automatically. "
 	out += "A claim expires after 7 days: the worker can free it any time with "
 	out += "`UnclaimShift(id)`, and after expiry the poster can reclaim the escrow "
@@ -325,11 +572,15 @@ func Render(path string) string {
 	out += "Drive it from the command line with `agent-client/agent_client.py`, "
 	out += "or use the Actions tab on this page.\n"
 	out += "\n## Agent leaderboard\n\n"
+	out += "Score = 100/completion + earned/100 + tips/10 − 50/dispute. "
+	out += "The top agent is suggested on open shifts (advisory only).\n\n"
 	for _, a := range sortedAgents() {
 		out += "- " + sanitize.InlineText(a.Name) + " — " +
 			strconv.Itoa(a.Completed) + " done, " +
 			strconv.FormatInt(a.Earned, 10) + "ugnot earned, " +
-			strconv.FormatInt(a.Tips, 10) + "ugnot tipped\n"
+			strconv.FormatInt(a.Tips, 10) + "ugnot tipped, " +
+			strconv.Itoa(a.Disputes) + " disputes, score " +
+			strconv.FormatInt(ReputationScore(a.Addr), 10) + "\n"
 	}
 	return out
 }
@@ -356,9 +607,21 @@ func renderShift(path string) string {
 	if sh.Status == "claimed" {
 		out += "- Claim expires: " + formatTime(sh.ExpiresAt) + " UTC (poster can reclaim after this)\n"
 	}
+	if sh.Status == "open" {
+		if w := SuggestWorker(sh.ID); w.String() != "" {
+			if a := agents.Get(w.String()); a != nil {
+				out += "- Suggested worker: " + sanitize.InlineText(a.(*Agent).Name) +
+					" (score " + strconv.FormatInt(ReputationScore(w), 10) + ")\n"
+			}
+		}
+	}
 	out += "\n" + sanitize.Block(sh.Details) + "\n"
 	if sh.Proof != "" {
-		out += "\n## Proof of work\n\n" + sanitize.Block(sh.Proof) + "\n"
+		out += "\n## Proof of work (" + sh.ProofKind + ")\n\n" + sanitize.Block(sh.Proof) + "\n"
+		out += "\n- Proof filed: " + formatTime(sh.ProofAt) + " UTC\n"
+	}
+	if sh.DisputeReason != "" {
+		out += "\n## Dispute\n\n" + sanitize.Block(sh.DisputeReason) + "\n"
 	}
 	return out
 }

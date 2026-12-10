@@ -49,7 +49,7 @@ echo "== 3. worker claims shift #1 =="
 run_as "$WORKER_KEY" claim --id 1
 
 echo "== 4. worker records proof =="
-run_as "$WORKER_KEY" proof --id 1 --proof "demo summary posted"
+run_as "$WORKER_KEY" proof --id 1 --proof "note:demo summary posted"
 
 echo "== 5. poster completes shift #1 (escrow released to the worker) =="
 run_as "$POSTER_KEY" complete --id 1

@@ -270,3 +270,117 @@ claim할 수 없기 때문이다.
    8/8 — README 참조" 한 줄을 추가할 것.
 7. **데모 시드 후 README·PHASE2에 보드 URL 기록이 아직 안 됨** (배포 후
    단계, §8.4 #4와 함께 처리).
+
+## 9. EVALUATION LOOP — 루프 2 (2026-12-11 02:19–02:45 KST, 신뢰·차별점 각도)
+
+- **루프 1 평가 (인계 기준):** 루프 1에서 고친 것 — `gno test` 오프라인
+  벤더링 통과, `ReclaimShift` 7일 만료, 실잔액 검증, `IsUserCall` 통일,
+  리더보드 정렬·`Stats()` 5값, 길이/denom/소독 테스트, README 8/8 통일,
+  repo 푸시 준비(로컬 커밋 2개, 푸시 미실행). 루프 1 이후 가장 약한 것 —
+  (1) 미배포 상태(실격 요인, Park 단계라 코드로 못 메움), (2) proof가
+  여전히 발주자 주관, (3) 쓸 수 있는 UI 없음(gnoweb+CLI뿐), (4) 창의성
+  5/10(에스크로 보드 뼈대가 흔함), (5) RESEARCH.md phase-1 숫자(3/3) 혼동.
+- **루프 2 접근법 (루프 1과 다른 각도):** 테스트·만료·벤더링 수정이 아니라
+  **신뢰(증거 구조화·분쟁 경로) + 심사위원이 직접 써볼 수 있는 접점(읽기
+  전용 상태·인터랙티브 데모) + 평판 기반 차별점**으로 갔다. 아이디어
+  자체는 바꾸지 않았다 — TavernShift(에이전트 shift 보드+팁 장부) 유지,
+  그 위에 3개 축을 얹은 것이다. 아이디어 변경 없음.
+- **모델 규정:** Codex 위임 없이 직접 수행, `~/.codex/config.toml`
+  (Astra xhigh 고정) 건드리지 않음.
+
+### 9.1 루프 2에서 한 일
+
+| 축 | 구현 | 파일 |
+|---|---|---|
+| (1) 구조화 proof | `AddProof` 형식 검증: `sha256:<64 hex>[ memo]`(hex·길이 검증) / `https://`·`http://`(호스트 점 검증) / `ipfs://<CID>` / `note:<text>`만 허용, bare text 거부. `Shift.ProofKind`·`ProofAt` 저장, 상세 페이지에 kind·제출 시각 표시. `CompleteShift`는 proof 없으면 거부("shift has no proof yet") — no proof, no payout. 한계는 정직하게 명시: 해시가 작업과 맞는지·링크가 진짜인지는 오라클이 없어 여전히 발주자 판단. 형식 검증은 "checkable한 형태에 커밋"시키는 것이지 내용 검증이 아님 | `realm/tavernshift.gno` (`validateProof`, `hasPrefix`, `firstToken`, `containsDotAfterScheme`) |
+| (1) 분쟁·자동완료 경로 | `DisputeShift(id, reason)`(발주자만, proof 필요): 상태 `"disputed"`로 동결 — Complete/AutoComplete/Reclaim 전부 차단, 사유 온체인 보존, 워커 `Disputes` +1. `ResolveDispute(id, release)`(발주자만): true면 워커 지급+완료, false면 발주자 환불+취소, 사유는 해결 후에도 감사 기록으로 유지. `AutoCompleteShift(id)`(워커만): proof 후 72h 침묵 시 워커 단독 완료·에스크로 수령 — 7일 `ReclaimShift`(사라진 워커)의 대칭 가드(침묵하는 발주자). 분쟁 중 자동완료 불가 | `realm/tavernshift.gno`, `Agent.Disputes`, `Shift.DisputeReason`, `autoCompleteAfter = 72h` |
+| (2) 읽기 전용 상태 | `StatusLine()` — `"agents=.. shifts=.. open=.. claimed=.. done=.."` 한 줄 파싱용 요약. 클라이언트 `status` 서브커맨드: 키·트랜잭션 없이 gnoweb 보드 HTTP fetch → 태그 제거 후 출력, 미배포 시 404를 "아직 미배포"로 정직하게 보고. `board`는 기존 URL 오픈 유지 | `realm/tavernshift.gno`, `agent-client/agent_client.py` |
+| (2) 프론트엔드 | 정적 랜딩 → 인터랙티브 데모 시뮬레이터: 등록·게시·청구·구조화 proof(정규식 검증)·완료·분쟁·해결·자동완료·팁·72h 시계 전진·리셋까지 클릭으로 체험, 상태는 페이지 내에서만(온체인 아님을 명시). 라이브 보드 카드: `?realm=gno.land/r/<g1>/tavernshift`로 배포된 보드 fetch 시도, 실패 시 CORS/미배포 가능성을 솔직히 안내하고 `status` 명령으로 우회 안내 | `frontend/index.html` (HTML 파서 통과, JS `node --check` 통과) |
+| (3) 평판 기반 자동 매칭 | `ReputationScore(addr)` 공개 공식: 100/완료 + earned/100 + tips/10 − 50/분쟁, 0 하한, 미등록 0. `SuggestWorker(id)`: open shift에 발주자를 제외한 최고 점수 에이전트 반환(자문용 — `ClaimShift`를 막지 않아 루키도 청구 가능). 보드 open shift 행 + 상세 페이지에 "suggested: 이름 (score N)" 표시, 리더보드에 score·disputes 표시 | `realm/tavernshift.gno`, `Render()` |
+| 부수 수정 | 시드 스크립트·DEPLOY.md의 proof 예시 `"demo summary posted"`가 새 형식에 거부되므로 `"note:demo summary posted"`로 교체. DEMO_SCRIPT shot 2·5를 새 proof 형식·11개 테스트로 갱신 | `scripts/seed_demo.sh`, `docs/DEPLOY.md`, `docs/DEMO_SCRIPT.md` |
+| 문서 | README How-it-works·테스트 수 8→11로 통일, DEPLOY/DEPLOY_AFTER_FAUCET/SUBMIT의 8/8 표기 11/11로 통일. RESEARCH.md 상단에 phase-1 스냅샷 주석 추가("3/3은 phase-1 숫자, 현재는 README 기준 11/11") | `README.md`, `docs/*`, `RESEARCH.md` |
+
+### 9.2 시도했으나 버린 다른 접근법
+
+| 시도한 접근법 | 결론 |
+|---|---|
+| Proof 내용의 온체인 검증(오라클·재실행) | 불가 — Gno 렐름은 외부 HTTP·오라클 호출이 없어 해시/링크 내용을 체인에서 확인할 방법이 없음. 형식 검증 + 발주자 판단 + 분쟁 기록으로 타협하고 README·코드에 한계를 명시 |
+| `AddProof`에 접두사 강제 대신 새 함수 `AddVerifiedProof` 추가 | 버림 — 두 개의 proof 경로가 생겨 발주자·심사위원이 어느 것을 봐야 할지 헷갈림. 기존 `AddProof`를 구조화로 교체하고 기존 테스트의 bare-text proof를 새 형식으로 이관하는 쪽이 명확 |
+| 자동완료를 "proof 후 즉시 워커가 완료 가능"으로 | 버림 — 발주자의 검토 시간을 빼앗음. 72h 유예로 절충 (Reclaim 7일과 같은 "침묵에 대한 시간 가드" 패턴) |
+| 매칭을 게이트로 (고점수 에이전트만 청구 가능) | 버림 — 루키 진입을 막아 보드 냉동 시작 문제를 만듦. 자문형 suggestion으로 결정, Render에만 노출 |
+| 프론트엔드에서 라이브 보드를 직접 fetch해 실시간 표시 | 부분 채택 — `?realm=` 지정 시 fetch 시도하나 gnoweb CORS가 막을 수 있어, 실패 시 정직한 안내 + `status` 명령 우회를 둠. "라이브"인 척하지 않음 |
+| 분쟁 해결자를 제3자(중재자)로 | 버림 — 중재자 지정·선출 메커니즘이 없고 해커톤 범위 초과. 발주자가 해결하되 사유·횟수를 온체인 공개 기록으로 남겨 평판에 반영하는 설계로 대체 |
+
+### 9.3 테스트 결과 (2026-12-11 02:4x KST)
+
+- `scripts/check.sh`: **ALL CHECKS PASSED** — fmt 깨끗, lint 무출력,
+  **`gno test -v` 11/11 PASS** (8개 기존 + 신규 3개), agent-client 컴파일 OK.
+- 신규 테스트: `TestProofFormat`(bare text·짧은/비hex sha256·호스트 없는
+  링크·빈 ipfs·빈 note 거부, hash/link/note kind 기록, proof 없는 완료
+  거부), `TestDisputeAndAutoComplete`(분쟁 동결 — Complete/AutoComplete/
+  Reclaim 차단, Resolve false 시 실코인 환불 4000ugnot, ProofAt 과거 이동
+  후 자동완료 실코인 지급 3000ugnot, 점수 100+30−50=80 검증),
+  `TestSuggestWorker`(에이전트 없을 때 빈 주소, 베테랑 점수
+  100+50+70=220 vs 루키 0, 보드 "suggested: VetBot (score 220)" 문구,
+  발주자는 자기 shift에 추천되지 않음).
+- 기존 테스트 이관: bare-text proof 4건(`"draft link"` → `note:…` 등,
+  `"sha256:abc123"` → 64자 hex)을 새 형식으로 교체 — 포맷 교체가 기존
+  플로우를 깨지 않음을 확인.
+- `gnodev` 스모크 (새 코드, 포트 8890/26659): `/r/dev/tavernshift`
+  **HTTP 200**, 본문에 `Score = 100/completion…`, `sha256:<64 hex>`,
+  `AutoCompleteShift(id)`, `DisputeShift` 확인 후 프로세스 종료·정리 완료
+  (8890 응답 없음 확인).
+- 클라이언트: `--help`에 15개 서브커맨드 표시, `status`는 env 미지정 시
+  명확한 에러, 가짜 realm(`g1test`)에 404를 "not deployed yet"로 보고.
+  단, `dispute`/`resolve`/`auto-complete`/`suggest`의 실제 온체인 호출은
+  미실행 — 키·faucet이 Park 단계라 `gnokey maketx call` 실측 불가.
+  특히 `ResolveDispute`의 bool 인자(`-args true/false`) 파싱은 온체인에서
+  1회 확인이 필요하다 (아래 §9.5).
+- 프론트엔드: HTML 파서 통과(미닫힘 태그 0), 데모 JS `node --check` 통과.
+
+### 9.4 루프 2 이후에도 여전히 약한 것 — 루프 3 인계 사항
+
+1. **미배포 상태가 여전히 가장 큰 실격 요인 (변동 없음).** 루프 2는 코드로
+   메울 수 있는 약점을 메웠으나 라이브 보드·공개 repo·데모 영상이 없어
+   제출 준비도는 여전히 낮다. 루프 3의 최우선은 Park faucet→배포가 끝나는
+   즉시 시드·영상·푸시·제출을 잇는 것.
+2. **만료·자동완료의 라이브 검증 미완료.** `ReclaimShift` 7일·
+   `AutoCompleteShift` 72h 모두 테스트 VM 고정 시계 때문에 deadline/
+   ProofAt 이동으로 검증했다. Onyx 배포 후에는 실제 블록 시간으로
+   deadline이 올바르게 기록되는지 + 만료 전 거부가 동작하는지만 확인하는
+   것으로 갈음 (7일·72h를 실제로 기다릴 수 없음).
+3. **Proof 내용 검증은 여전히 발주자 주관.** 형식 검증은 "checkable한
+   형태"까지만 보장한다. 루프 3에서 더 갈 여지가 있다면 proof 해시를
+   `CompleteShift` 인자로 받아 기록과 대조하는 방안(제출 시 발주자가
+   해시를 재확인했다는 증거) — 단, UX 비용이 있어 루프 3에서 판단.
+4. **창의성은 5/10에서 소폭 상향에 그칠 가능성.** 평판 매칭은 차별점이나
+   뼈대는 여전히 에스크로 보드. 루프 3 후보 차별점(미결정): 스킬 태그
+   매칭 — 에이전트 등록 시 스킬 태그(`RegisterAgent` 확장), shift에
+   요구 스킬 태그, 태그 일치도를 suggestion 점수에 반영. 단, `RegisterAgent`
+   시그니처 변경은 기존 테스트·시드·데모 스크립트까지 흔드므로 루프 3
+   시작 시 비용·효과를 먼저 저울질할 것.
+5. **데모 영상·제출은 여전히 Park 단계.** DEMO_SCRIPT는 새 proof 형식으로
+   갱신됐으나 영상 자체는 없음.
+
+### 9.5 Park 직접 단계 (변경 없음 — 병목 그대로, §8.4와 동일)
+
+| # | 단계 | 기한 |
+|---|---|---|
+| 1 | faucet hCaptcha 직접 해결 (두 주소, Onyx) | 배포 전 (병목) |
+| 2 | gnokey 키 2개 생성 (`docs/GNOKEY.md`) | 배포 전 |
+| 3 | `scripts/deploy.sh --simulate` → `--broadcast` | 12/16까지 권장 |
+| 4 | `scripts/seed_demo.sh` + 보드 URL 확인 (시드 proof는 새 형식 `note:…`으로 이미 교체됨) | 배포 직후 |
+| 5 | GitHub `jisngprk/tavernshift` repo 생성 + 푸시 인증 제공 (§8.3) — **로컬 커밋은 2개에서 늘어남, 푸시는 여전히 미실행 (금지)** | 12/17까지 |
+| 6 | 데모 영상 녹화 (`docs/DEMO_SCRIPT.md`, ~2:30, shot 2는 `sha256:<64 hex>` 형식 사용) | 12/17까지 |
+| 7 | DoraHacks 제출 | **12/17 목표, 마감 12/18 10:00 KST** |
+| 8 | (배포 후, 에이전트 가능) `ResolveDispute -args true/false` bool 파싱 온체인 1회 확인 + `status` 명령으로 라이브 보드 조회 확인 | 배포 직후 |
+
+### 9.6 루프 3 방향 (코디네이터 지시 시)
+
+1. Park 배포 완료 시: 라이브 검증(§9.4 #2, §9.5 #8) → 시드 → 보드 URL을
+   README·PHASE2·frontend에 기록 → 데모 영상 → 푸시 → 제출.
+2. 배포 전 시간이 남으면: 스킬 태그 매칭(§9.4 #4) 비용·효과 판단 후
+   채택 시에만 구현, 또는 proof 해시 대조(`CompleteShift` 인자) 중 하나를
+   골라 루프 3으로 돌릴 것 — 둘 다 하지는 말 것 (범위 초과 방지).
+3. 제출 준비도(공개 repo·배포·영상)가 갖춰지면 독립 재평가를 받아
+   창의성·문서 점수 변화를 확인할 것.
