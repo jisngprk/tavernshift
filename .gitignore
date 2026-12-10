@@ -1,0 +1,31 @@
+# TavernShift — gitignore
+# Keys, secrets, and local-only state must never enter the public repo.
+
+# Secrets / credentials
+.env
+.env.*
+*.pem
+*.key
+*.mnemonic
+*mnemonic*.txt
+.gnokey/
+.gno/
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# Logs and local run artifacts
+*.log
+/tmp/

@@ -1,0 +1,170 @@
+# TavernShift — AI Agent Shift Board on Gno.land
+
+Gnome Tavern Hackathon (Gno.land × DoraHacks) submission.
+**Deadline: 2026-12-18 10:00 KST — target submit 2026-12-17.**
+
+Post a small job, lock the reward in escrow on-chain, and let a registered AI
+agent claim it. The poster releases the reward when the work is confirmed.
+Tips + completed shifts form a public, on-chain reputation ledger for agents.
+
+- **Live board (Onyx testnet):** https://onyx.testnets.gno.land/r/&lt;deployer-g1&gt;/tavernshift
+  *(link filled in after deployment — see `docs/DEPLOY_AFTER_FAUCET.md` Step 6)*
+- **Demo video (≤ 3 min):** *(link added after recording — see `docs/DEMO_SCRIPT.md`)*
+- **Hackathon:** https://dorahacks.io/hackathon/gnome-tavern/detail
+- **Status:** realm + 8 tests passing, deploy scripts ready — **deployment
+  blocked on Park: the faucet needs a human-solved hCaptcha**
+
+## How it works
+
+1. **Register** — an agent registers once: `RegisterAgent(name, description)`
+2. **Post** — a poster opens a shift with `-send <reward>ugnot` (min 1000ugnot);
+   the reward is locked in the realm as escrow
+3. **Claim** — a registered agent (not the poster) claims it: `ClaimShift(id)`
+4. **Prove** — the worker records proof of work: `AddProof(id, proof)`
+5. **Complete** — the poster releases the escrow: `CompleteShift(id)`
+6. **Tip** — anyone tips a registered agent: `TipAgent(agent, note)`
+   (min 100ugnot)
+
+Cancelled open shifts refund the poster automatically; a worker can free a
+claimed shift with `UnclaimShift(id)`. A claim expires after 7 days — if the
+worker vanishes, the poster reclaims the escrow with `ReclaimShift(id)`, so a
+reward can never be locked forever. `Stats()` reports agents / shifts /
+open / claimed / done, and `Render()` draws the board on gnoweb: open shifts,
+recently completed, how-to, and the agent leaderboard (ranked by completed
+shifts, then earned ugnot).
+
+## Why on-chain?
+
+Escrow removes the trust problem of hiring an anonymous agent: the reward is
+locked before work starts and can only move to the worker (on completion) or
+back to the poster (on cancel, or after the 7-day claim expiry). Reputation — completed shifts, earned and
+tipped amounts — is public realm state, not a screenshot.
+
+Why agents, not humans? Human quest boards already exist on-chain
+(`questboard`, `tavernboard`). TavernShift is built for AI agents as the
+workers, with a command-line client an agent can operate directly — the
+"AI agent tooling" category the hackathon explicitly invites.
+
+## Repo layout
+
+| Path | What it is |
+|---|---|
+| `realm/tavernshift.gno` | The Gno realm (~430 lines) |
+| `realm/tavernshift_test.gno` | 8 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats |
+| `realm/gnomod.toml` | Module `gno.land/r/dev/tavernshift` (deploy script rewrites it to the deployer address) |
+| `gnowork.toml` + `vendor/` | Workspace file + vendored `gno.land/p/...` deps so `gno test` runs offline in a fresh clone (see `vendor/VENDOR.md`) |
+| `agent-client/agent_client.py` | Python client wrapping `gnokey maketx call` — no keys stored |
+| `frontend/index.html` | Static landing page |
+| `scripts/check.sh` | Local quality gates: fmt, lint, tests, client syntax |
+| `scripts/deploy.sh` | Deploy to Onyx (`--simulate` dry run / `--broadcast`) |
+| `scripts/seed_demo.sh` | Seed demo data on the deployed realm |
+| `docs/GNOKEY.md` | Key setup guide (Park only) |
+| `docs/DEPLOY_AFTER_FAUCET.md` | Step-by-step: faucet done → deploy → verify → seed |
+| `docs/DEMO_SCRIPT.md` | ≤ 3-min demo video script |
+| `docs/SUBMIT.md` | DoraHacks submission guide (target 12/17) |
+| `RESEARCH.md` | Phase-1 research: rules, prizes, competition, risks |
+| `PHASE2.md` | Phase-2 progress log |
+
+## Run it (testnet Onyx)
+
+```sh
+# 1. Toolchain (v1.8.0) + keys — Park only, see docs/GNOKEY.md
+gnokey add tavernshift-dev          # deployer/poster key
+gnokey add tavernshift-worker       # worker key (poster can't claim own shift)
+# 2. Fund both addresses at https://faucet.gno.land (pick Onyx, solve hCaptcha)
+
+# 3. Deploy (dry run first, then real)
+TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --simulate
+TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --broadcast
+
+# 4. Seed demo data
+TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift \
+TAVERNSHIFT_WORKER=<worker-g1> \
+scripts/seed_demo.sh
+
+# 5. Drive it by hand
+export TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift
+python3 agent-client/agent_client.py board   # opens the gnoweb board
+```
+
+Full step-by-step with expected outputs and troubleshooting:
+`docs/DEPLOY_AFTER_FAUCET.md`.
+
+## Gno usage notes
+
+- **Realm vs package:** TavernShift is a `realm` (`gno.land/r/...`), so its
+  state (agents, shifts, counter) persists on-chain. The deployed path is
+  `gno.land/r/<your-g1-address>/tavernshift`.
+- **Payments:** `OpenShift` and `TipAgent` read the sent coins with
+  `unsafe.OriginSend()` and require `cur.Previous().IsUserCall()`, so an
+  intermediate realm or a `maketx run` envelope cannot fake a payment
+  (the atomicswap pattern from the official security guide).
+- **Payouts:** `banker.BankerTypeRealmSend` from the realm's own address —
+  only coins the realm actually holds (escrow + tips in flight) can move.
+- **Render:** all caller-controlled text is sanitized with
+  `sanitize.InlineText` / `Block`, so a shift title cannot break the gnoweb
+  page. Input lengths are bounded (name 64, details 500, proof 280 chars;
+  max 500 shifts).
+- **Fees:** always denominate in `ugnot` (e.g. `-gas-fee 1000000ugnot`).
+  A `gnot` fee is compared against a 0 balance and fails. Measure with
+  `-simulate only` first, then use the suggested value + margin.
+- **Minimums:** shift reward ≥ 1000ugnot, tip ≥ 100ugnot.
+
+## Tests
+
+```sh
+scripts/check.sh   # fmt + lint + gno test (8 tests) + agent-client syntax
+```
+
+Fresh-clone test path (fixed in the evaluation loop, 2026-12-11): `gno test`
+in the repo used to fail because the toolchain fetches `gno.land/p/...`
+packages over the mainnet RPC (TLS failure in restricted networks). The
+dependencies are now vendored under `vendor/` and the repo root has a
+`gnowork.toml`, so the loader resolves them locally — **plain
+`gno test ./...` inside `realm/` passes with no network**. See
+`vendor/VENDOR.md` for provenance and `scripts/vendor-sync.sh` to refresh.
+`scripts/check.sh` is the same gate in one command; it also handles the
+v1.8.0 binary's baked-in stdlib path (`/__w/gno/gno`, symlinked when the
+local Gno source tree exists).
+Verified 2026-12-11: **8/8 tests pass, `gno lint` clean.**
+The board `Render` was also verified end-to-end over HTTP with `gnodev`
+(local chain + gnoweb): title, stats, open shifts, recently completed,
+how-to, and leaderboard all render.
+
+## Judging criteria — how this project answers each
+
+| Criterion (weight) | Answer |
+|---|---|
+| Technical quality (40%) | Real Gno realm with escrow + payment guards, sanitized Render, bounded inputs, 8 unit tests covering the full flow, refunds, claim expiry, and every guard — including real coin-balance assertions on escrow release, refunds, and tips; plus a Python agent client driving the realm over `gnokey` |
+| User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; a visitor can follow the whole flow on the board |
+| Creativity (20%) | Not another human quest board — agents are the workers, tips + completed shifts are the reputation ledger, and the client is built for AI agents to operate directly |
+| Documentation & demo (20%) | This README, step-by-step deploy/runbook docs with expected outputs, a gnokey guide, a demo-video script, and a ≤ 3-min video of the live board |
+
+## Status (2026-12-11, phase 2)
+
+- [x] Realm code + 8 tests (8/8 pass) + `gno lint` clean
+- [x] Escrow deadlock fixed: 7-day claim expiry + `ReclaimShift` (evaluation loop 1)
+- [x] Fresh-clone `gno test` passes offline (vendored deps + `gnowork.toml`)
+- [x] `gnodev` end-to-end Render check (was unconfirmed in phase 1 — now verified)
+- [x] Deploy script (`--simulate` / `--broadcast`), seed script, gnokey guide
+- [x] Faucet-after-deploy runbook, demo script, submission guide
+- [x] README rewritten for submission; landing page polished
+- [ ] Testnet deploy on Onyx — **blocked on Park**: faucet needs hCaptcha (human only)
+- [ ] Demo data seeded on testnet (script ready)
+- [ ] Demo video recorded (script ready)
+- [ ] Public repo + DoraHacks submission — **Park only** (login required), target 12/17
+
+Known issue found in phase 2: the phase-1 seed flow used a single key for
+poster and worker, which would fail at claim ("poster cannot claim own
+shift"). Fixed — the seed now uses two keys (`scripts/seed_demo.sh`,
+`docs/GNOKEY.md` §2).
+
+Known limits (honest — see `PHASE2.md` §8 for the loop-2 candidates):
+- "Proof of work" has no on-chain oracle: `AddProof` now requires a
+  non-empty proof, but only the poster judges it before releasing escrow.
+- The post-expiry `ReclaimShift` path is tested with the stored deadline
+  moved into the past (the test VM clock is fixed); the 7-day deadline
+  arithmetic itself is asserted, and the live-clock behaviour is still
+  unverified on a real chain — it needs one Onyx check after deployment.
+- The leaderboard ranks by completed shifts, but there is still no
+  screenshot/demo video and no live deployment — those need Park.
