@@ -158,3 +158,115 @@ claim할 수 없기 때문이다.
   (2개 키 체계로 수정), 테스트 재현 불가 문제 (심링크 + `scripts/check.sh`로 문서화).
 - 상금 실질 가치·환금성 평가는 `RESEARCH.md` §1·§6 그대로 (GNOT 유동성 매우 얇음,
   유지 상금은 기대값에 넣지 말 것).
+
+## 8. EVALUATION LOOP — 루프 1 (2026-12-11 02:00–02:16 KST, 평가 보고서 기준 수정)
+
+- **평가 보고서:** `EVALUATION-2026-12-11.md` + `EVALUATION.md` (스냅샷 01:45–01:56 KST).
+  스냅샷과 병렬로 진행된 phase 2 때문에 평가 시점의 결함 중 일부는 이미
+  수정돼 있었다: 테스트 3→7개, README 전면 재작성, gnoweb Render 검증은
+  phase 2에서 완료 — 본 루프에서는 테스트로 재검증만 했다.
+- **모델 규정 (Park 지시, 2026-12-11):** 모든 개발·기획·문서·대회 작업은
+  Astra(GPT-6-Astra) xhigh. Codex CLI 위임 시 `~/.codex/config.toml`의
+  고정 설정(`model="gpt-6-astra"`, `model_reasoning_effort="xhigh"`)을
+  그대로 사용하고 바꾸지 않는다. 본 루프는 서브에이전트 세션이라 Codex
+  위임 없이 직접 수행했고, config를 건드리지 않았다.
+- **개선 루프 규정 (Park 지시, 2026-12-11):** 모든 결과물은 개선 루프 최소
+  3번. 본 작업은 **루프 1**로 마무리한다. 루프 2(다른 접근법 시도)는
+  코디네이터가 별도로 지시한다.
+
+### 8.1 결함별 수정 여부 (테스트 결과 포함)
+
+| # | 평가 지적 | 수정 여부 | 증거 |
+|---|---|---|---|
+| 1 | repo `gno test` FAIL (p/ 다운로드, 메인넷 RPC TLS 오류) — 심사위원 첫 명령 실패 | ✅ 수정 | `gnomod.toml`의 `replace`는 v1.8.0 로더가 무시함을 실측 확인(실패 재현) → **워크스페이스 벤더링**으로 전환: 루트 `gnowork.toml` + `vendor/gno.land/p/...` 6개 패키지(avl, sanitize, testutils, uassert, ufmt, diff, 비테스트 파일만, v1.8.0). `replace` 미사용이라 배포 영향 없음. `/tmp/freshclone` 복사본에서 **plain `gno test ./...` 오프라인 통과, `ok .` (다운로드 시도 없음)**. `scripts/check.sh`를 repo 테스트 경로로 교체. `vendor/VENDOR.md` + `scripts/vendor-sync.sh` 추가 |
+| 2 | 에스크로 데드락 — claimed shift 취소·만료 없음, 작업자 실종 시 보상 영구 잠김 | ✅ 수정 | `ReclaimShift(id)` 신규: claim 시 `ClaimedAt`/`ExpiresAt = now + 7일` 기록, 만료 후 발주자만 호출해 에스크로 환불, 상태 `"expired"`. 만료 전 회수는 `"shift claim has not expired"`로 거부. `UnclaimShift`는 만료 필드 초기화. 신규 `TestClaimExpiry` 통과 (만료 전 거부·비발주자 거부·만료 후 실코인 환불 6000ugnot·재청구 불가 검증). 테스트 VM 시계 고정이라 만료 후 경로는 저장된 deadline을 과거로 옮겨 검증 — deadline 산술(정확히 7일)은 assert, 라이브 시계 동작은 Onyx 배포 후 1회 확인 필요(§8.3) |
+| 3a | 미검증 proof (자유 텍스트) | △ 부분 수정 | `AddProof`에 빈 proof 거부(`"proof must not be empty"`) + 길이 상한 테스트 추가. 단, **온체인 오라클은 없음**: proof 내용 검증은 여전히 발주자 판단(CompleteShift는 발주자만) — README·PHASE2에 정직하게 명시. 루프 2 후보: proof 형식(sha256:/https:/ipfs: 접두사) 선택적 검증 |
+| 3b | 잔액 이동 미검증 (장부 카운터만 assert) | ✅ 수정 | `banker.NewReadonlyBanker().GetCoin(addr, "ugnot")` 기반 실잔액 assert 추가 (Gno 보안 가이드대로 `GetCoins().AmountOf()` 미사용): CompleteShift 시 워커 +5000·렐름 −5000, CancelShift 시 발주자 +2000·렐름 −2000, TipAgent 시 워커 +700 — 전부 통과 |
+| 3c | 비결제 함수에 `IsUserCall` 가드 없음 (교차 호출로 타 렐름이 에이전트 등록 가능, 이론적) | ✅ 수정 | 모든 상태 변경 함수(Register/Claim/AddProof/Complete/Cancel/Unclaim/Reclaim/Tip/Open)에 `requireUserCall` 통일 적용. 8/8 테스트 통과로 기존 플로우·시드·gnoweb Actions 경로 영향 없음 확인 |
+| 3d | 죽은 코드 `Shift.Note` | ✅ 수정 | 필드 삭제 (읽는 곳 없음) |
+| 3e | `TestProofGuards` 중복 assert | ✅ 수정 | 중복된 "only the worker can add proof" assert 1개 삭제 |
+| 3f | 리더보드 미정렬·`Stats()` claimed 수 없음 | ✅ 수정 | 리더보드 완료 수 desc → earned desc 정렬, `Stats()`를 5값(agents, shifts, open, claimed, done)으로 확장, Render 보드 라인에 claimed 표시. 정렬은 `TestRenderAndStats`에서 순서 assert로 검증 |
+| 3g | 길이 상한·ugnot 외 denom·Render 소독 테스트 없음 | ✅ 수정 | 이름 65자·설명 281자·proof 281자 거부, `gnot` denom 결제 거부, `<script>` 제목 소독(원본 태그 미노출) 테스트 추가. 단, sanitizer가 script 내용을 통째로 제거함을 확인 — detail에 "alert(1)" 텍스트가 남지 않으므로 테스트는 "원본 태그 없음"을 assert |
+| 4 | README 정정 — 테스트 수 3개→7개, `gno test` 우회법 | ✅ 수정 (이미 phase 2에서 7개 반영됨, 본 루프에서 8개로 갱신) | README·DEPLOY.md·DEPLOY_AFTER_FAUCET.md·SUBMIT.md·frontend 전부 **8/8**로 통일, 렐름 ~430줄 반영, 벤더링 오프라인 경로를 Tests 섹션 최상단에 명시, 만료·ReclaimShift 설명 추가. RESEARCH.md의 3/3 표기는 phase-1 스냅샷 기록이라 그대로 둠 |
+| 5 | Onyx 배포 준비 — faucet·키는 Park 직접 단계 | ✅ 점검 완료 (배포 자체는 미실행) | `scripts/deploy.sh --help` 정상, `--simulate`는 주소 미지정 시 명확한 에러로 종료(exit 1, 전송 없음), `scripts/seed_demo.sh`도 env 미지정 시 명확한 에러로 종료. 배포 전 `check.sh` 게이트가 벤더링 경로로 동작함을 확인. gnomod.toml module 교체 로직은 vendor 발견과 무관하게 동작. 잔여 리스크: `addpkg`가 부모 `gnowork.toml`을 어떻게 다루는지 실배포 전 미확인이나, `-pkgdir realm/`만 업로드하므로 영향은 낮음 |
+
+### 8.2 테스트 최종 결과 (2026-12-11 02:1x KST)
+
+- `scripts/check.sh`: **ALL CHECKS PASSED** — `gno fmt -diff` 깨끗,
+  `gno lint` 무출력, **`gno test -v` 8/8 PASS**, agent-client 컴파일 OK.
+- 8개 테스트: TestFullShiftFlow, TestCancelRefundsPoster, TestTipAndGuards,
+  TestUnclaimAndReclaim, **TestClaimExpiry (신규)**, TestProofGuards,
+  TestRegistrationGuards, TestRenderAndStats.
+- `gnodev` 스모크 (새 코드, 포트 8889/26658): `/r/dev/tavernshift`
+  **HTTP 200**, 본문에 `0 open, 0 claimed, 0 done`, `ReclaimShift`,
+  `7 days` 확인 후 프로세스 종료·정리 완료.
+- 수정 중 테스트 실패 2건은 테스트 기대값 오류였고 코드 버그는 아니었다
+  (Stats 5값 누락 1건, 열린 shift #2를 잊은 nOpen 기대값 1건) — 둘 다
+  수정 후 재통과.
+
+### 8.3 공개 repo 준비 상태 (Park 지시 2026-12-11 01:59 KST + 계정명 확인)
+
+- **Repo명:** `tavernshift` (kebab-case, 프로젝트명과 일치)
+- **Remote:** `https://github.com/jisngprk/tavernshift` (계정 `jisngprk` 확인됨)
+- **준비 완료:** `git init -b main` + 로컬 커밋 1개(`9279485`, 43개 파일) +
+  `git remote -v` 확인. 작업 트리 clean.
+- **비밀정보 점검 완료:** `.env`·`.pem`·`.key`·mnemonic 파일 없음,
+  API 키/토큰 패턴(`sk-…`, `ghp_…`) 없음, private-key 블록 없음.
+  "mnemonic" 단어는 가이드 문서의 경고 문장에만 등장 (실제 값 없음).
+  `.gitignore`(키·`.env`·`__pycache__` 등) + MIT `LICENSE` 추가
+  (vendor/는 Apache-2.0 upstream임을 LICENSE에 명시). `docs/SUBMIT.md` §2의
+  비밀정보 점검 문구를 실제 검사 기준으로 정정.
+- **푸시 미실행 (의도적):** 인증(PAT 등) 미제공 + GitHub에 repo 미생성
+  상태라 푸시 불가. 푸시에 필요한 Park 단계:
+  1. GitHub에서 `jisngprk/tavernshift` 공개 repo 생성
+     (github.com/new — 빈 repo, README/.gitignore 추가 안 함), 또는
+     `gh repo create jisngprk/tavernshift --public` (gh CLI 인증 시)
+  2. 인증 제공 방식 중 택 1: (a) repo 스코프 PAT를 Muse Secure Vault로
+     전달 → `git push -u origin main` 실행, (b) Park 본인이
+     `git push -u origin main` 직접 실행, (c) `gh auth login` 후 푸시
+  3. 푸시 후 README 렌더 + 공개 여부 확인 (`docs/SUBMIT.md` §2–3)
+
+### 8.4 Park 직접 단계 (변경 없음 — 병목 그대로)
+
+| # | 단계 | 기한 |
+|---|---|---|
+| 1 | faucet hCaptcha 직접 해결 (두 주소, Onyx) | 배포 전 (병목) |
+| 2 | gnokey 키 2개 생성 (`docs/GNOKEY.md`) | 배포 전 |
+| 3 | `scripts/deploy.sh --simulate` → `--broadcast` | 12/16까지 권장 |
+| 4 | `scripts/seed_demo.sh` + 보드 URL 확인 | 배포 직후 |
+| 5 | GitHub `jisngprk/tavernshift` repo 생성 + 푸시 인증 제공 (§8.3) | 12/17까지 |
+| 6 | 데모 영상 녹화 (`docs/DEMO_SCRIPT.md`, ~2:30) | 12/17까지 |
+| 7 | DoraHacks 제출 | **12/17 목표, 마감 12/18 10:00 KST** |
+
+### 8.5 루프 1 이후에도 여전히 약한 것 — 루프 2 인계 사항
+
+1. **미배포 상태가 가장 큰 실격 요인 (변동 없음).** 코드·테스트·문서는
+   갖춰졌으나 라이브 보드·공개 repo·데모 영상이 없어 제출 준비도는 여전히
+   낮다. 루프 2의 최우선 과제는 Park의 faucet→배포가 끝나는 즉시 시드·
+   영상·푸시·제출을 잇는 것이지 코드 추가가 아니다.
+2. **만료 로직의 라이브 검증 미완료.** `ReclaimShift` 만료 후 경로는
+   테스트 VM 고정 시계 때문에 deadline 이동으로 검증했다. Onyx 배포 후
+   실제 블록 시간 경과에 따른 만료 동작은 1회 확인이 필요하다
+   (7일을 기다릴 수 없으므로, 테스트넷에서 deadline이 올바르게 기록되는지
+   + 만료 전 거부가 동작하는지를 확인하는 것으로 갈음).
+3. **Proof 검증이 여전히 발주자 주관.** 온체인 오라클이 없어 "proof of
+   work" 이름값을 못 한다. 루프 2 후보: (a) proof 형식 검증
+   (`sha256:`/`https://`/`ipfs://` 접두사 중 하나 강제 — 단, 자유 메모를
+   막으면 사용성이 떨어지므로 접두사 + 메모 병행 허용 검토), (b) 워커가
+   proof를 남긴 뒤 일정 시간 내 발주자가 미응답 시 자동 완료/분쟁 경로,
+   (c) proof 해시를 `CompleteShift` 인자로 받아 기록과 대조.
+4. **심사위원이 쓸 수 있는 UI가 여전히 없음.** gnoweb Actions 탭 + CLI만
+   있다. 루프 2 후보: 프론트엔드를 정적 페이지에서 라이브 보드 상태
+   조회(read-only `board` API + gnoweb fetch)로 강화하거나, 60–90초 데모
+   영상에 실제 클릭 흐름을 담아 약점을 상쇄.
+5. **창의성(5/10)이 구조적으로 낮음.** 에스크로 보드 뼈대는 흔한 패턴이라
+   코드 완성도만으로는 차별화가 안 된다. 루프 2 후보: 에이전트 전용
+   차별점 1개를 더 깊게 — 예컨대 팁 평판을 가중치로 한 자동 매칭
+   (완료율 높은 에이전트에게 새 shift 우선 노출) 또는 shift 난이도·
+   예상 소요 시간의 온체인 기록.
+6. **RESEARCH.md의 phase-1 숫자(3/3)가 역사 기록으로 남음.** 현재 상태
+   문서는 README·PHASE2가 기준이나, 제출 심사위원이 RESEARCH를 읽으면
+   혼동할 수 있다. 루프 2에서 RESEARCH.md 상단에 "phase-1 스냅샷, 현재는
+   8/8 — README 참조" 한 줄을 추가할 것.
+7. **데모 시드 후 README·PHASE2에 보드 URL 기록이 아직 안 됨** (배포 후
+   단계, §8.4 #4와 함께 처리).
