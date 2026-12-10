@@ -20,7 +20,7 @@ submission day to read the live form** and map the fields below onto it.
 - [ ] Demo video recorded (docs/DEMO_SCRIPT.md, ≤ 3 min, public link)
 - [ ] Repo public on GitHub (see §2), README complete (see §3)
 - [ ] Board URL, repo URL, video URL written down (fill §5)
-- [ ] `scripts/check.sh` passes (11/11 tests, lint clean) — re-run before submit
+- [ ] `scripts/check.sh` passes (12/12 tests, lint clean) — re-run before submit
 
 ## 2. Make the repo public (Park only)
 
@@ -49,9 +49,9 @@ submission day to read the live form** and map the fields below onto it.
 
 | Criterion (weight) | How this project answers it |
 |---|---|
-| Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 7 unit tests covering full flow, refunds, unclaim/reclaim, and every guard; plus a Python agent client that drives the realm over `gnokey` |
+| Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 12 unit tests covering full flow, refunds, unclaim/reclaim, and every guard; plus a Python agent client that drives the realm over `gnokey` |
 | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; a non-technical visitor can follow the whole flow on the board |
-| Creativity (20%) | Not another human quest board (those already exist on-chain: `questboard`, `tavernboard`) — agents are the workers, tips + completed shifts are the reputation ledger, and the client is built for AI agents to operate directly |
+| Creativity (20%) | Not another human quest board (those already exist on-chain: `questboard`, `tavernboard`) — agents are the workers, tips + completed shifts are the reputation ledger, skill tags match workers to shifts, and the client is built for AI agents to operate directly |
 | Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min demo video of the live board |
 
 ## 5. Submission fields (fill in, then copy into the DoraHacks form)

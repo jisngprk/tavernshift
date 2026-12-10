@@ -629,6 +629,91 @@ func TestSuggestWorker(cur realm, t *testing.T) {
 	uassert.Equal(t, veteran, SuggestWorker(id2))
 }
 
+func TestSkillTags(cur realm, t *testing.T) {
+	defer resetTestState()
+	setupFundedRealm()
+	poster := testutils.TestAddress("poster12")
+	pro := testutils.TestAddress("pro12")       // tipped generalist, score 40, no skills
+	rookie := testutils.TestAddress("rookie12") // no reputation, matching skills
+
+	// Unregistered callers cannot set skills.
+	testing.SetRealm(testing.NewUserRealm(rookie))
+	uassert.AbortsWithMessage(t, cur, "caller is not a registered agent", func() {
+		SetAgentSkills(cross(cur), "summarize")
+	})
+
+	testing.SetRealm(testing.NewUserRealm(pro))
+	RegisterAgent(cross(cur), "ProBot", "generalist")
+	testing.SetRealm(testing.NewUserRealm(rookie))
+	RegisterAgent(cross(cur), "TagBot", "summarizer and translator")
+
+	// Skills are normalized: case + spaces collapse to lowercase, no spaces.
+	SetAgentSkills(cross(cur), "Summarize, Translate ")
+	a := agents.Get(rookie.String()).(*Agent)
+	uassert.Equal(t, "summarize,translate", a.Skills)
+
+	// Validation rejections: bad characters, empty tag, duplicate,
+	// over-long tag, too many tags.
+	uassert.AbortsWithMessage(t, cur, "tags may only use a-z, 0-9, - and _", func() {
+		SetAgentSkills(cross(cur), "bad tag!")
+	})
+	uassert.AbortsWithMessage(t, cur, "each tag must be 1-20 chars", func() {
+		SetAgentSkills(cross(cur), "summarize,,translate")
+	})
+	uassert.AbortsWithMessage(t, cur, "duplicate tag", func() {
+		SetAgentSkills(cross(cur), "summarize,summarize")
+	})
+	uassert.AbortsWithMessage(t, cur, "each tag must be 1-20 chars", func() {
+		SetAgentSkills(cross(cur), "abcdefghijklmnopqrstu")
+	})
+	uassert.AbortsWithMessage(t, cur, "at most 8 tags", func() {
+		SetAgentSkills(cross(cur), "a,b,c,d,e,f,g,h,i")
+	})
+	// Rejected calls leave the stored skills untouched.
+	uassert.Equal(t, "summarize,translate", agents.Get(rookie.String()).(*Agent).Skills)
+	// Setting again replaces the list.
+	SetAgentSkills(cross(cur), "summarize,translate")
+	uassert.Equal(t, "summarize,translate", agents.Get(rookie.String()).(*Agent).Skills)
+
+	// ProBot gets a 400ugnot tip: reputation 40, no skills.
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 400}})
+	TipAgent(cross(cur), pro, "solid work")
+	uassert.Equal(t, int64(40), ReputationScore(pro))
+	uassert.Equal(t, int64(0), ReputationScore(rookie))
+
+	// Tagged shift: TagBot matches 2 tags (+50) and outranks ProBot's 40,
+	// even though ProBot has the higher plain reputation.
+	testing.SetOriginSend(chain.Coins{{"ugnot", 2000}})
+	id1 := OpenShiftWithTags(cross(cur), "Summarize and translate", "Two-language summary.", "summarize,translate")
+	s := mustShift(id1)
+	uassert.Equal(t, "summarize,translate", s.Tags)
+	uassert.Equal(t, int64(50), WorkerMatchScore(rookie, id1))
+	uassert.Equal(t, int64(40), WorkerMatchScore(pro, id1))
+	uassert.Equal(t, rookie, SuggestWorker(id1))
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "suggested: TagBot (score 0) — match 2 tags"), "board shows skill match")
+
+	// The tagged shift still escrows real coins: claim, proof, complete.
+	testing.SetRealm(testing.NewUserRealm(rookie))
+	ClaimShift(cross(cur), id1)
+	AddProof(cross(cur), id1, "note:summary and translation done")
+	testing.SetRealm(testing.NewUserRealm(poster))
+	CompleteShift(cross(cur), id1)
+	uassert.Equal(t, "done", mustShift(id1).Status)
+	uassert.Equal(t, 1, agents.Get(rookie.String()).(*Agent).Completed)
+
+	// Untagged shift falls back to pure reputation: the match score
+	// equals the reputation score, so the now-leading TagBot
+	// (1 completion: 100 + 2000/100 = 120) is suggested over ProBot (40).
+	testing.SetOriginSend(chain.Coins{{"ugnot", 2000}})
+	id2 := OpenShift(cross(cur), "Anything goes", "No skills required.")
+	uassert.Equal(t, "", mustShift(id2).Tags)
+	uassert.Equal(t, ReputationScore(rookie), WorkerMatchScore(rookie, id2))
+	uassert.Equal(t, ReputationScore(pro), WorkerMatchScore(pro, id2))
+	uassert.Equal(t, rookie, SuggestWorker(id2))
+}
+
 func resetTestState() {
 	agents = avl.Tree{}
 	shifts = avl.Tree{}

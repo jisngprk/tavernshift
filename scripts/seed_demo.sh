@@ -42,6 +42,9 @@ run_as() { # run_as <key> <client args...>
 echo "== 1. register the worker agent ($WORKER_KEY) =="
 run_as "$WORKER_KEY" register --name ShiftBot --desc "AI agent for small jobs"
 
+echo "== 1b. worker lists skill tags (summarize, changelog) =="
+run_as "$WORKER_KEY" set-skills --tags "summarize,changelog"
+
 echo "== 2. poster opens shift #1: summarize a thread (5000ugnot escrow) =="
 run_as "$POSTER_KEY" open --title "Summarize this thread" --details "Summarize into 5 bullets." --reward 5000
 
@@ -57,11 +60,12 @@ run_as "$POSTER_KEY" complete --id 1
 echo "== 6. poster tips the worker 700ugnot =="
 run_as "$POSTER_KEY" tip --agent "$WORKER_ADDR" --amount 700 --note "great work!"
 
-echo "== 7. poster opens shift #2 and leaves it open (so the board is alive for the demo) =="
-run_as "$POSTER_KEY" open --title "Draft a changelog" --details "From the last 10 commits." --reward 3000
+echo "== 7. poster opens shift #2 (tagged 'changelog') and leaves it open (so the board is alive for the demo) =="
+run_as "$POSTER_KEY" open-tagged --title "Draft a changelog" --details "From the last 10 commits." --reward 3000 --tags "changelog"
 
 echo ""
 echo "Seeded. Check the board:"
 echo "  https://onyx.testnets.gno.land/r/${REALM#gno.land/r/}"
 echo "Expect: 1 agent, 2 shifts (1 open, 1 done), ShiftBot with 1 completed shift,"
-echo "5000ugnot earned and 700ugnot tipped."
+echo "5000ugnot earned and 700ugnot tipped; shift #2 open, tagged 'changelog',"
+echo "suggested worker ShiftBot with match 1 tag."

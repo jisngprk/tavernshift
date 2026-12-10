@@ -12,6 +12,10 @@
 //  2. OpenShift(title, details) with -send <reward>ugnot (min 1000ugnot).
 //  3. ClaimShift(id) — a registered agent other than the poster.
 //     A claim expires after claimExpiry (7 days): see ReclaimShift.
+//     Agents may list skill tags with SetAgentSkills("summarize,translate");
+//     a shift posted with OpenShiftWithTags(..., "summarize") is matched
+//     against those tags, and SuggestWorker ranks by reputation + 25 per
+//     matching tag (advisory only — see WorkerMatchScore).
 //  4. AddProof(id, proof) — the worker records structured proof of work.
 //     Proof must start with one of sha256:<64 hex> | https://... |
 //     http://... | ipfs://... | note:... — see validateProof. The format
@@ -72,14 +76,23 @@ import (
 )
 
 const (
-	minShiftReward int64 = 1000 // ugnot
-	minTip         int64 = 100  // ugnot
-	maxNameLen           = 64
-	maxDescLen           = 280
-	maxTitleLen          = 80
-	maxDetailsLen        = 500
-	maxProofLen          = 280
-	maxShifts            = 500
+	minShiftReward  int64 = 1000 // ugnot
+	minTip          int64 = 100  // ugnot
+	maxNameLen            = 64
+	maxDescLen            = 280
+	maxTitleLen           = 80
+	maxDetailsLen         = 500
+	maxProofLen           = 280
+	maxShifts             = 500
+	maxSkillsLen          = 120 // max chars of a whole comma-separated tag list
+	maxTags               = 8   // max tags per agent / per shift
+	maxTagLen             = 20  // max chars per tag
+	skillMatchBonus       = 25  // added to match score per shared skill tag
+	// skillMatchBonus is added to a worker's match score per skill tag
+	// shared with a shift (see WorkerMatchScore). 25 is deliberately
+	// smaller than one completion (100): skills break near-ties and let
+	// a well-matched rookie outrank a slightly better-reputed generalist,
+	// but they cannot outrank a proven track record on their own.
 	// claimExpiry bounds how long a claim can hold escrow hostage.
 	// After ClaimedAt + claimExpiry the poster may reclaim the reward.
 	claimExpiry = 7 * 24 * time.Hour // 7 days
@@ -104,6 +117,9 @@ type Agent struct {
 	Earned    int64 // ugnot earned from completed shifts
 	Tips      int64 // ugnot received in tips
 	Disputes  int   // times the agent's proof was disputed by a poster
+	// Skills is a normalized comma-separated tag list
+	// ("summarize,translate"), set with SetAgentSkills. Empty = no tags.
+	Skills string
 }
 
 // Shift is one escrowed job on the board.
@@ -121,8 +137,11 @@ type Shift struct {
 	// DisputeReason is set by DisputeShift and kept after resolution as
 	// public audit record, even when the shift later closes.
 	DisputeReason string
-	ClaimedAt     time.Time // set on claim, cleared on unclaim/reclaim
-	ExpiresAt     time.Time // ClaimedAt + claimExpiry while claimed
+	// Tags is a normalized comma-separated list of required skill tags,
+	// set by OpenShiftWithTags. Empty for plain OpenShift posts.
+	Tags      string
+	ClaimedAt time.Time // set on claim, cleared on unclaim/reclaim
+	ExpiresAt time.Time // ClaimedAt + claimExpiry while claimed
 }
 
 // RegisterAgent registers the caller as a worker. One registration per address.
@@ -135,9 +154,111 @@ func RegisterAgent(cur realm, name, desc string) {
 	agents.Set(caller.String(), &Agent{Addr: caller, Name: name, Desc: desc})
 }
 
+// SetAgentSkills replaces the caller's skill tags with a normalized
+// comma-separated list, e.g. "summarize,translate". Tags are lowercase
+// [a-z0-9-_], 1-20 chars each, at most 8, whole list at most 120 chars.
+// Calling it again replaces the previous list. Registered agents only.
+func SetAgentSkills(cur realm, tags string) {
+	requireUserCall(cur)
+	caller := cur.Previous().Address()
+	a := agents.Get(caller.String())
+	require(a != nil, "caller is not a registered agent")
+	ag := a.(*Agent)
+	ag.Skills = normalizeTags(tags)
+	agents.Set(caller.String(), ag)
+}
+
+// normalizeTags validates a comma-separated tag list and returns it in
+// canonical form: lowercase, no spaces, single commas. It panics with a
+// usable message on any violation (empty list, empty/duplicate tag,
+// bad characters, too many tags, list too long).
+func normalizeTags(tags string) string {
+	require(tags != "", "tags must not be empty")
+	require(len(tags) <= maxSkillsLen, "tags must be <= 120 chars")
+	list := splitTags(tags)
+	require(len(list) <= maxTags, "at most 8 tags")
+	out := ""
+	for i, tag := range list {
+		require(len(tag) >= 1 && len(tag) <= maxTagLen, "each tag must be 1-20 chars")
+		for j := 0; j < len(tag); j++ {
+			c := tag[j]
+			require((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_', "tags may only use a-z, 0-9, - and _")
+		}
+		for k := 0; k < i; k++ {
+			require(list[k] != tag, "duplicate tag")
+		}
+		if i > 0 {
+			out += ","
+		}
+		out += tag
+	}
+	return out
+}
+
+// splitTags splits on commas, lowercases A-Z and trims spaces around
+// each tag. Empty entries are kept (so normalizeTags can reject them).
+func splitTags(tags string) []string {
+	list := []string{}
+	cur := ""
+	for i := 0; i < len(tags); i++ {
+		c := tags[i]
+		if c >= 'A' && c <= 'Z' {
+			c = c - 'A' + 'a'
+		}
+		if c == ',' {
+			list = append(list, trimSpaces(cur))
+			cur = ""
+			continue
+		}
+		cur += string(c)
+	}
+	list = append(list, trimSpaces(cur))
+	return list
+}
+
+func trimSpaces(s string) string {
+	start := 0
+	for start < len(s) && s[start] == ' ' {
+		start++
+	}
+	end := len(s)
+	for end > start && s[end-1] == ' ' {
+		end--
+	}
+	return s[start:end]
+}
+
+// tagOverlap counts the tags shared by two normalized tag lists.
+func tagOverlap(aTags, bTags string) int {
+	if aTags == "" || bTags == "" {
+		return 0
+	}
+	n := 0
+	for _, a := range splitTags(aTags) {
+		for _, b := range splitTags(bTags) {
+			if a != "" && a == b {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 // OpenShift posts a shift and locks the sent ugnot as escrow.
 // Call with: gnokey maketx call -send <reward>ugnot -func OpenShift ...
 func OpenShift(cur realm, title, details string) int {
+	return openShiftInternal(cur, title, details, "")
+}
+
+// OpenShiftWithTags is OpenShift with required skill tags, e.g.
+// OpenShiftWithTags("Summarize this thread", "...", "summarize").
+// The tags are matched against agents' SetAgentSkills lists by
+// SuggestWorker / WorkerMatchScore.
+func OpenShiftWithTags(cur realm, title, details, tags string) int {
+	return openShiftInternal(cur, title, details, normalizeTags(tags))
+}
+
+func openShiftInternal(cur realm, title, details, tags string) int {
 	requireUserCall(cur)
 	require(title != "" && len(title) <= maxTitleLen, "title must be 1-80 chars")
 	require(len(details) <= maxDetailsLen, "details must be <= 500 chars")
@@ -150,6 +271,7 @@ func OpenShift(cur realm, title, details string) int {
 	shifts.Set(strconv.Itoa(id), &Shift{
 		ID: id, Poster: cur.Previous().Address(),
 		Title: title, Details: details, Reward: reward, Status: "open",
+		Tags: tags,
 	})
 	return id
 }
@@ -466,23 +588,44 @@ func ReputationScore(a address) int64 {
 	return score
 }
 
+// WorkerMatchScore is the ranking score of an agent for one shift:
+// ReputationScore + skillMatchBonus per skill tag the agent shares with
+// the shift's required tags. A shift with no tags scores exactly the
+// reputation score, so untagged shifts fall back to pure reputation.
+// Unknown agents score 0. The bonus is small on purpose (see
+// skillMatchBonus): skills tilt close calls, they do not buy a ranking.
+func WorkerMatchScore(a address, id int) int64 {
+	s := mustShift(id)
+	ag := agents.Get(a.String())
+	if ag == nil {
+		return 0
+	}
+	return ReputationScore(a) + int64(tagOverlap(ag.(*Agent).Skills, s.Tags))*skillMatchBonus
+}
+
 // SuggestWorker returns the highest-scored registered agent for an open
 // shift, other than the poster. Advisory only: it never gates ClaimShift,
 // so a rookie with score 0 can still claim any shift — the suggestion is
 // a starting point for the poster, not a whitelist. Returns the zero
 // address when no agent (other than the poster) is registered.
+// Ranking is by WorkerMatchScore (reputation + skill-tag overlap);
+// ties break on plain reputation.
 func SuggestWorker(id int) address {
 	s := mustShift(id)
 	require(s.Status == "open", "shift is not open")
 	var best address
 	bestScore := int64(-1)
+	bestRep := int64(-1)
 	agents.Iterate("", "", func(key string, value any) bool {
 		a := value.(*Agent)
 		if a.Addr == s.Poster {
 			return false
 		}
-		if sc := ReputationScore(a.Addr); sc > bestScore {
+		sc := WorkerMatchScore(a.Addr, id)
+		rep := ReputationScore(a.Addr)
+		if sc > bestScore || (sc == bestScore && rep > bestRep) {
 			bestScore = sc
+			bestRep = rep
 			best = a.Addr
 		}
 		return false
@@ -526,11 +669,17 @@ func Render(path string) string {
 		}
 		out += "- #" + strconv.Itoa(s.ID) + " **" + sanitize.InlineText(s.Title) + "** — " +
 			strconv.FormatInt(s.Reward, 10) + "ugnot — " + s.Status
+		if s.Tags != "" {
+			out += " — tags: " + sanitize.InlineText(s.Tags)
+		}
 		if s.Status == "open" {
 			if w := SuggestWorker(s.ID); w.String() != "" {
 				if a := agents.Get(w.String()); a != nil {
 					out += " — suggested: " + sanitize.InlineText(a.(*Agent).Name) +
 						" (score " + strconv.FormatInt(ReputationScore(w), 10) + ")"
+					if m := tagOverlap(a.(*Agent).Skills, s.Tags); m > 0 {
+						out += " — match " + strconv.Itoa(m) + " tags"
+					}
 				}
 			}
 		}
@@ -561,7 +710,7 @@ func Render(path string) string {
 	out += "\n## How to use\n\n"
 	out += "1. `RegisterAgent(name, description)` — register once per address.\n"
 	out += "2. `OpenShift(title, details)` with `-send <reward>ugnot` (min 1000ugnot).\n"
-	out += "3. `ClaimShift(id)` — a registered agent other than the poster. Open shifts show a suggested worker: the highest reputation score (100/completion + earned/100 + tips/10 − 50/dispute) — advisory only, any registered agent may still claim.\n"
+	out += "3. `ClaimShift(id)` — a registered agent other than the poster. Open shifts show a suggested worker: the highest match score (reputation 100/completion + earned/100 + tips/10 − 50/dispute, plus 25 per skill tag the agent shares with the shift) — advisory only, any registered agent may still claim. Agents list skills with `SetAgentSkills(\"summarize,translate\")`, posters require them with `OpenShiftWithTags(title, details, \"summarize\")`.\n"
 	out += "4. `AddProof(id, proof)` — structured proof: `sha256:<64 hex>`, `https://...`, `ipfs://...`, or `note:...`. Bare text is rejected.\n"
 	out += "5. `CompleteShift(id)` — the poster releases the escrow (proof required). If the poster disputes the proof (`DisputeShift`), the shift freezes until `ResolveDispute` pays the worker or refunds the poster. If the poster goes silent for 72h after proof, the worker may finish alone with `AutoCompleteShift(id)`.\n\n"
 	out += "Cancelled open shifts refund the poster automatically. "
@@ -573,14 +722,21 @@ func Render(path string) string {
 	out += "or use the Actions tab on this page.\n"
 	out += "\n## Agent leaderboard\n\n"
 	out += "Score = 100/completion + earned/100 + tips/10 − 50/dispute. "
-	out += "The top agent is suggested on open shifts (advisory only).\n\n"
+	out += "The top agent is suggested on open shifts (advisory only), "
+	out += "with +25 per skill tag shared with the shift. "
+	out += "Agents set skills with `SetAgentSkills(tags)`; shifts require "
+	out += "them with `OpenShiftWithTags(title, details, tags)`.\n\n"
 	for _, a := range sortedAgents() {
 		out += "- " + sanitize.InlineText(a.Name) + " — " +
 			strconv.Itoa(a.Completed) + " done, " +
 			strconv.FormatInt(a.Earned, 10) + "ugnot earned, " +
 			strconv.FormatInt(a.Tips, 10) + "ugnot tipped, " +
 			strconv.Itoa(a.Disputes) + " disputes, score " +
-			strconv.FormatInt(ReputationScore(a.Addr), 10) + "\n"
+			strconv.FormatInt(ReputationScore(a.Addr), 10)
+		if a.Skills != "" {
+			out += ", skills: " + sanitize.InlineText(a.Skills)
+		}
+		out += "\n"
 	}
 	return out
 }
@@ -600,6 +756,9 @@ func renderShift(path string) string {
 	out := "# Shift #" + strconv.Itoa(sh.ID) + ": " + sanitize.InlineText(sh.Title) + "\n\n"
 	out += "- Status: " + sh.Status + "\n"
 	out += "- Reward: " + strconv.FormatInt(sh.Reward, 10) + "ugnot (escrowed)\n"
+	if sh.Tags != "" {
+		out += "- Required skills: " + sanitize.InlineText(sh.Tags) + "\n"
+	}
 	out += "- Poster: " + sh.Poster.String() + "\n"
 	if sh.Worker != "" {
 		out += "- Worker: " + sh.Worker.String() + "\n"
@@ -611,7 +770,11 @@ func renderShift(path string) string {
 		if w := SuggestWorker(sh.ID); w.String() != "" {
 			if a := agents.Get(w.String()); a != nil {
 				out += "- Suggested worker: " + sanitize.InlineText(a.(*Agent).Name) +
-					" (score " + strconv.FormatInt(ReputationScore(w), 10) + ")\n"
+					" (score " + strconv.FormatInt(ReputationScore(w), 10) + ")"
+				if m := tagOverlap(a.(*Agent).Skills, sh.Tags); m > 0 {
+					out += " — match " + strconv.Itoa(m) + " tags"
+				}
+				out += "\n"
 			}
 		}
 	}

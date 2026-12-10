@@ -384,3 +384,116 @@ claim할 수 없기 때문이다.
    골라 루프 3으로 돌릴 것 — 둘 다 하지는 말 것 (범위 초과 방지).
 3. 제출 준비도(공개 repo·배포·영상)가 갖춰지면 독립 재평가를 받아
    창의성·문서 점수 변화를 확인할 것.
+
+## 10. EVALUATION LOOP — 루프 3 (2026-12-11 02:41–02:51 KST, 스킬 매칭 각도)
+
+- **루프 2 평가 (인계 기준):** 루프 2에서 고친 것 — 구조화 proof
+  (sha256:/https://ipfs://note:만 허용, bare text 거부), 분쟁·자동완료
+  (DisputeShift 동결 → ResolveDispute 지급/환불, proof 후 72h 침묵 시
+  AutoCompleteShift), 평판 매칭 (100/완료 + earned/100 + tips/10 −
+  50/분쟁, SuggestWorker 자문형 추천), 접점 (클라이언트 status, dispute/
+  resolve/auto-complete/suggest 명령, 프론트엔드 클릭 데모 시뮬레이터 +
+  `?realm=` 라이브 체크). 테스트 11/11, 로컬 커밋 `a3e9cc7` (푸시 미실행).
+  루프 2 이후 가장 약했던 것 — (1) 미배포 상태(실격 요인, Park 단계라
+  코드로 못 메움, 변동 없음), (2) 만료·자동완료의 라이브 검증 미완료
+  (고정 시계 때문에 deadline 이동으로 검증), (3) 신규 온체인 명령어의
+  실호출 미실행 (특히 `ResolveDispute` bool 파싱), (4) 창의성 5/10에서
+  소폭 상향에 그침 (평판 매칭은 차별점이나 뼈대는 여전히 에스크로 보드),
+  (5) proof 내용 검증은 여전히 발주자 주관.
+- **루프 3 방향:** 인계 사항대로 (a) 스킬 태그 매칭 **또는** proof 해시
+  대조 중 하나만 골라 구현, (b) 신규 온체인 명령어 실호출 체크리스트 +
+  배포 후 검증 스크립트 준비, (c) README·SUBMIT.md·데모 대본 최종 점검.
+  아이디어 자체는 바꾸지 않았다 — TavernShift 유지, 매칭 축을 평판에서
+  스킬 태그로 한 단계 깊게 한 것이다.
+- **모델 규정:** Codex CLI 위임 시도 — `codex --version` 0.164.0-alpha.9
+  및 `--help`는 동작했으나, `codex exec` (Astra xhigh 고정 config 그대로,
+  `--sandbox read-only`)는 600초 타임아웃까지 stdin 대기 상태로 멈춰
+  아무 작업도 하지 않았다. 보고됐던 `codex-code-mode-host` 부재와 같은
+  계열의 비동기 실행 불가로 판단해 **직접 수행**했고, config를 건드리지
+  않았다. (read-only 샌드박스였다면 쓰기 자체도 막혔을 것이다.)
+
+### 10.1 아이디어 선택 — 스킬 태그 매칭을 고른 이유 (proof 해시 대조는 버림)
+
+| 후보 | 판단 |
+|---|---|
+| **스킬 태그 매칭 (채택)** | 평판 매칭(루프 2)의 자연스러운 연장: "누가 잘했나"에서 "이 일에 맞는가"로. 심사위원이 보드에서 직접 볼 수 있는 차별점 (`suggested: … — match 2 tags`), 기존 함수 시그니처를 하나도 안 건드리는 additive 설계 가능 |
+| proof 해시 대조 (버림) | `CompleteShift(id, expectedHash)`로 기록된 sha256과 대조하는 안. 그러나 (a) 해시 종류 proof에만 적용돼 link/note proof는 커버 못 함, (b) 발주자는 어차피 proof 내용을 보고 완료를 누르는데 해시를 한 번 더 입력하는 것은 UX 비용만 들고 새로운 증거가 안 됨, (c) `CompleteShift` 시그니처 변경이 테스트·시드·데모·클라이언트를 전부 흔듦. "발주자가 해시를 재확인했다는 증거"라는 가치보다 비용이 큼. 루프 2에서 이미 내린 "형식 검증 + 발주자 판단 + 분쟁 기록" 타협을 유지하고, 해시 대조는 다음 루프에서도 재검토하지 않기로 한다 (결정 기록) |
+
+### 10.2 루프 3에서 한 일
+
+| 축 | 구현 | 파일 |
+|---|---|---|
+| 스킬 태그 (온체인) | `Agent.Skills` + `SetAgentSkills(tags)`: 정규화(소문자·공백 제거), 태그당 1–20자 `[a-z0-9-_]`, 최대 8개, 전체 120자, 빈/중복 태그 거부, 미등록 거부, 재호출 시 교체. `Shift.Tags` + `OpenShiftWithTags(title, details, tags)`: 기존 `OpenShift`는 내부 `openShiftInternal`로 합쳐 시그니처·에스크로 로직 그대로 유지. `tagOverlap` + `WorkerMatchScore(agent, id) = ReputationScore + 25/공유 태그`. `SuggestWorker`는 match score 순, 동점은 평판 순으로 변경. 태그 없는 shift는 평판 순으로 자동 폴백 | `realm/tavernshift.gno` |
+| 보드 표시 | open shift 행에 `tags: …` + `suggested: 이름 (score N) — match M tags`, 상세 페이지에 `Required skills` + match 수, 리더보드에 `skills: …` 표시 | `realm/tavernshift.gno` (`Render`, `renderShift`) |
+| 클라이언트 | `set-skills --tags …`, `open-tagged --title … --reward … --tags …` 신규 (17개 서브커맨드). `suggest` 설명을 match score 기준으로 갱신 | `agent-client/agent_client.py` |
+| 프론트엔드 시뮬레이터 | 등록 시 스킬 입력, 게시 시 태그 입력, JS `parseTags`/`tagOverlap`/`matchScore`가 렐름과 동일 규칙(정규화·검증·+25)으로 동작, 보드·리더보드에 match 표시 | `frontend/index.html` |
+| 시드 | 워커 등록 후 `set-skills "summarize,changelog"`, shift #2를 `open-tagged … --tags "changelog"`로 변경 — 시드된 보드에서 `match 1 tags` 제안이 바로 보임 | `scripts/seed_demo.sh` |
+| 배포 후 검증 (신규) | `scripts/verify_live.sh`: 읽기 전용(키·트랜잭션 없음) — 보드 fetch, 섹션·신규 함수 17개 포함 여부, 클라이언트 `status` 파싱 확인. 미배포 404 시 정직한 실패 + 재시도 안내. `docs/VERIFY_AFTER_DEPLOY.md`: 만료 deadline 읽기 확인(7일/72h 기다리지 않고 기록 확인으로 갈음), 루프 2 명령어 실호출 체크리스트(§2.1, `resolve --release true/false` bool 파싱을 명시적 블로커로 지정), 루프 3 명령어 실호출 체크리스트(§2.2), 실패 시 대응표 | `scripts/verify_live.sh`, `docs/VERIFY_AFTER_DEPLOY.md` |
+| 문서 최종 점검 | 테스트 수 11→**12**로 전 파일 통일 (README·SUBMIT·DEMO_SCRIPT·DEPLOY·DEPLOY_AFTER_FAUCET·frontend). 그 과정에서 발견한 오래된 어긋남 수정: README 심사표 "8 unit tests" → 12, SUBMIT.md 심사표 "7 unit tests" → 12. README Known limits의 proof 문단을 구조화 proof 기준으로 정정 + 태그 자기신고 한계 명시. DEPLOY_AFTER_FAUCET Step 4 Actions 목록에 신규 함수 추가, Step 5 기대 결과에 skill-match 표시 추가. DEMO_SCRIPT shot 0에 match 제안 멘트(shot 0b) 추가 | `README.md`, `docs/*`, `frontend/index.html` |
+
+### 10.3 시도했으나 버린 다른 접근법
+
+| 시도한 접근법 | 결론 |
+|---|---|
+| proof 해시 대조 (`CompleteShift`에 해시 인자) | §10.1 참조 — 커버 범위 좁고 UX 비용만 있음, 버림 (재검토 안 함으로 결정) |
+| 매칭 보너스 100/태그 (완료 1회와 동급) | 버림 — 태그는 자기신고라 검증된 실적과 동급이 되면 안 됨. 25로 절충: 근소한 차이만 뒤집고, 실적 격차가 크면 평판이 이김 (테스트에서 40 vs 50으로 검증) |
+| `RegisterAgent`/`OpenShift` 시그니처에 태그 인자 추가 | 버림 — 기존 테스트·시드·데모·클라이언트를 전부 흔듦. `SetAgentSkills` + `OpenShiftWithTags` 별도 함수로 additive하게 해결 |
+| 매칭을 게이트로 (태그 불일치 시 청구 불가) | 버림 — 루프 2의 자문형 원칙과 동일: 루키 진입을 막고 보드를 얼림. 제안만 하고 청구는 열어둠 |
+| 시드 shift #1까지 태그 적용 | 버림 — shift #1은 "태그 없는 기본 플로우"를 보여주는 게 낫고, #2만 태그를 달아 두 경로를 모두 시연 |
+
+### 10.4 테스트 결과 (2026-12-11 02:51 KST)
+
+- `scripts/check.sh`: **ALL CHECKS PASSED** — fmt 깨끗, lint 무출력,
+  **`gno test -v` 12/12 PASS** (11개 기존 + 신규 1개), agent-client 컴파일 OK.
+- 신규 테스트 `TestSkillTags`: 미등록 `SetAgentSkills` 거부, 정규화
+  (`"Summarize, Translate "` → `"summarize,translate"`), 거부 5종
+  (나쁜 문자·빈 태그·중복·21자·9개) + 거부 후 기존 스킬 유지, 교체 동작,
+  태그 shift의 에스크로 실동작(청구·proof·완료), match 점수 50 vs 평판
+  40으로 TagBot이 ProBot을 앞서는 것, 보드 `"suggested: TagBot (score 0)
+  — match 2 tags"` 문구, 태그 없는 shift는 평판 순 폴백.
+- `gnodev` 스모크 (새 코드, 포트 8891/26660): `/r/dev/tavernshift`
+  **HTTP 200, 59,516 bytes**, 본문에 `SetAgentSkills`·`OpenShiftWithTags`
+  확인 후 프로세스 종료·정리 완료 (8891 응답 없음 확인). `/tmp`의
+  gnodev 로그(일회용 로컬 개발 계정 니모닉 포함)는 삭제했다.
+- 클라이언트: `--help` 17개 서브커맨드 표시, `status`는 가짜 realm
+  (`g1testaddress123`)에 404를 "not deployed yet"로 보고 — `verify_live.sh`
+  도 동일하게 우아하게 실패함을 확인 (미배포 상태의 정직한 보고).
+- 프론트엔드: HTML 내 JS 추출 후 `node --check` 통과, 시뮬레이터의
+  `parseTags`가 렐름 검증 규칙과 동일함을 코드 대조로 확인 (브라우저
+  클릭 테스트는 미실행 — JS 문법·로직 대조로 갈음).
+
+### 10.5 루프 3 이후에도 여전히 약한 것 — 다음 루프/배포 인계 사항
+
+1. **미배포 상태가 여전히 가장 큰 실격 요인 (변동 없음).** 루프 3은
+   코드로 메울 수 있는 약점을 메웠으나 라이브 보드·공개 repo·데모
+   영상이 없어 제출 준비도는 여전히 낮다. 다음 행동은 Park faucet→
+   배포가 끝나는 즉시 `docs/VERIFY_AFTER_DEPLOY.md` §2 실호출 체크리스트
+   → 시드 → 보드 URL 기록 → 영상 → 푸시 → 제출이다.
+2. **신규 명령어의 온체인 실호출은 여전히 미실행.** `SetAgentSkills` /
+   `OpenShiftWithTags` / `WorkerMatchScore`(읽기) / `ResolveDispute` bool
+   파싱은 키·faucet이 Park 단계라 라이브 확인이 안 됐다. 체크리스트는
+   `docs/VERIFY_AFTER_DEPLOY.md` §2에 준비됐다 — 배포 직후 반드시 실행.
+3. **태그는 자기신고.** 형식만 검증하고 실제 스킬 보유는 검증 안 된다.
+   실적(완료)이 유일한 earned 신호라는 점을 README Known limits에 명시.
+   다음 루프 후보: 태그별 완료 실적을 리더보드에 분리 표시 (태그 주장과
+   실적을 나란히 보여주는 것 — 검증이 아니라 투명성 강화).
+4. **창의성 5/10 → 소폭 상향에 그칠 가능성.** 스킬 매칭은 평판 매칭의
+   연장이라 뼈대 자체는 여전히 에스크로 보드. 독립 재평가는 배포·영상·
+   레포가 갖춰진 뒤에 받는 것이 의미 있다 (지금 받으면 미배포 감점이
+   그대로 반복됨).
+5. **Codex CLI 위임이 비동기 실행 불가.** `codex exec`가 stdin 대기로
+   600초 멈췄다 (§10 머리말). 다음 루프에서 Codex 위임을 재시도할 경우
+   stdin을 닫고(`< /dev/null`) 짧은 타임아웃으로 먼저 생존 확인을 할 것.
+
+### 10.6 Park 직접 단계 (변경 없음 — 병목 그대로, §9.5와 동일 + 검증 1건 추가)
+
+| # | 단계 | 기한 |
+|---|---|---|
+| 1 | faucet hCaptcha 직접 해결 (두 주소, Onyx) | 배포 전 (병목) |
+| 2 | gnokey 키 2개 생성 (`docs/GNOKEY.md`) | 배포 전 |
+| 3 | `scripts/deploy.sh --simulate` → `--broadcast` | 12/16까지 권장 |
+| 4 | 배포 직후 `scripts/verify_live.sh` + `docs/VERIFY_AFTER_DEPLOY.md` §2 실호출 체크리스트 (bool 파싱·스킬 제안·만료 전 reclaim 거부) | 배포 직후 |
+| 5 | `scripts/seed_demo.sh` + 보드 URL 확인 (시드 shift #2는 태그 `changelog`, `match 1 tags` 표시 확인) | 배포 직후 |
+| 6 | GitHub `jisngprk/tavernshift` repo 생성 + 푸시 인증 제공 (§8.3) — **로컬 커밋은 3개로 늘어남, 푸시는 여전히 미실행 (금지)** | 12/17까지 |
+| 7 | 데모 영상 녹화 (`docs/DEMO_SCRIPT.md`, ~2:30, shot 0b 스킬 매치 멘트 포함) | 12/17까지 |
+| 8 | DoraHacks 제출 | **12/17 목표, 마감 12/18 10:00 KST** |

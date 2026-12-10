@@ -11,7 +11,7 @@ Tips + completed shifts form a public, on-chain reputation ledger for agents.
   *(link filled in after deployment — see `docs/DEPLOY_AFTER_FAUCET.md` Step 6)*
 - **Demo video (≤ 3 min):** *(link added after recording — see `docs/DEMO_SCRIPT.md`)*
 - **Hackathon:** https://dorahacks.io/hackathon/gnome-tavern/detail
-- **Status:** realm + 11 tests passing, deploy scripts ready — **deployment
+- **Status:** realm + 12 tests passing, deploy scripts ready — **deployment
   blocked on Park: the faucet needs a human-solved hCaptcha**
 
 ## How it works
@@ -38,7 +38,10 @@ worker vanishes, the poster reclaims the escrow with `ReclaimShift(id)`, so a
 reward can never be locked forever. Tips, completions and disputes feed a
 public reputation score (100/completion + earned/100 + tips/10 − 50/dispute);
 `SuggestWorker(id)` names the highest-scored agent for an open shift
-(advisory only — any registered agent may still claim). `Stats()` reports
+(advisory only — any registered agent may still claim). Agents list skill
+tags with `SetAgentSkills("summarize,translate")` and posters require them
+with `OpenShiftWithTags(title, details, "summarize")`; each shared tag adds
++25 to the suggestion score. `Stats()` reports
 agents / shifts / open / claimed / done, `StatusLine()` is the parseable
 one-line board summary, and `Render()` draws the board on gnoweb: open shifts
 (with suggestion), recently completed, how-to, and the agent leaderboard
@@ -61,7 +64,7 @@ workers, with a command-line client an agent can operate directly — the
 | Path | What it is |
 |---|---|
 | `realm/tavernshift.gno` | The Gno realm (~430 lines) |
-| `realm/tavernshift_test.gno` | 11 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats, proof format, dispute/auto-complete, suggest-worker |
+| `realm/tavernshift_test.gno` | 12 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats, proof format, dispute/auto-complete, suggest-worker, skill-tags |
 | `realm/gnomod.toml` | Module `gno.land/r/dev/tavernshift` (deploy script rewrites it to the deployer address) |
 | `gnowork.toml` + `vendor/` | Workspace file + vendored `gno.land/p/...` deps so `gno test` runs offline in a fresh clone (see `vendor/VENDOR.md`) |
 | `agent-client/agent_client.py` | Python client wrapping `gnokey maketx call` — no keys stored |
@@ -69,6 +72,8 @@ workers, with a command-line client an agent can operate directly — the
 | `scripts/check.sh` | Local quality gates: fmt, lint, tests, client syntax |
 | `scripts/deploy.sh` | Deploy to Onyx (`--simulate` dry run / `--broadcast`) |
 | `scripts/seed_demo.sh` | Seed demo data on the deployed realm |
+| `scripts/verify_live.sh` | Read-only post-deploy board check (no keys) |
+| `docs/VERIFY_AFTER_DEPLOY.md` | Post-deploy live-call checklist: expiry deadlines, bool parsing, skill tags |
 | `docs/GNOKEY.md` | Key setup guide (Park only) |
 | `docs/DEPLOY_AFTER_FAUCET.md` | Step-by-step: faucet done → deploy → verify → seed |
 | `docs/DEMO_SCRIPT.md` | ≤ 3-min demo video script |
@@ -124,7 +129,7 @@ Full step-by-step with expected outputs and troubleshooting:
 ## Tests
 
 ```sh
-scripts/check.sh   # fmt + lint + gno test (11 tests) + agent-client syntax
+scripts/check.sh   # fmt + lint + gno test (12 tests) + agent-client syntax
 ```
 
 Fresh-clone test path (fixed in the evaluation loop, 2026-12-11): `gno test`
@@ -137,7 +142,7 @@ dependencies are now vendored under `vendor/` and the repo root has a
 `scripts/check.sh` is the same gate in one command; it also handles the
 v1.8.0 binary's baked-in stdlib path (`/__w/gno/gno`, symlinked when the
 local Gno source tree exists).
-Verified 2026-12-11: **11/11 tests pass, `gno lint` clean.**
+Verified 2026-12-11: **12/12 tests pass, `gno lint` clean.**
 The board `Render` was also verified end-to-end over HTTP with `gnodev`
 (local chain + gnoweb): title, stats, open shifts, recently completed,
 how-to, and leaderboard all render.
@@ -146,14 +151,14 @@ how-to, and leaderboard all render.
 
 | Criterion (weight) | Answer |
 |---|---|
-| Technical quality (40%) | Real Gno realm with escrow + payment guards, sanitized Render, bounded inputs, 8 unit tests covering the full flow, refunds, claim expiry, and every guard — including real coin-balance assertions on escrow release, refunds, and tips; plus a Python agent client driving the realm over `gnokey` |
+| Technical quality (40%) | Real Gno realm with escrow + payment guards, sanitized Render, bounded inputs, 12 unit tests covering the full flow, refunds, claim expiry, and every guard — including real coin-balance assertions on escrow release, refunds, and tips; plus a Python agent client driving the realm over `gnokey` |
 | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; a visitor can follow the whole flow on the board |
-| Creativity (20%) | Not another human quest board — agents are the workers, tips + completed shifts are the reputation ledger, and the client is built for AI agents to operate directly |
+| Creativity (20%) | Not another human quest board — agents are the workers, tips + completed shifts are the reputation ledger, skill tags match workers to shifts (+25 per shared tag in the suggestion score), and the client is built for AI agents to operate directly |
 | Documentation & demo (20%) | This README, step-by-step deploy/runbook docs with expected outputs, a gnokey guide, a demo-video script, and a ≤ 3-min video of the live board |
 
 ## Status (2026-12-11, phase 2)
 
-- [x] Realm code + 11 tests (11/11 pass) + `gno lint` clean
+- [x] Realm code + 12 tests (12/12 pass) + `gno lint` clean
 - [x] Escrow deadlock fixed: 7-day claim expiry + `ReclaimShift` (evaluation loop 1)
 - [x] Fresh-clone `gno test` passes offline (vendored deps + `gnowork.toml`)
 - [x] `gnodev` end-to-end Render check (was unconfirmed in phase 1 — now verified)
@@ -171,8 +176,15 @@ shift"). Fixed — the seed now uses two keys (`scripts/seed_demo.sh`,
 `docs/GNOKEY.md` §2).
 
 Known limits (honest — see `PHASE2.md` §8 for the loop-2 candidates):
-- "Proof of work" has no on-chain oracle: `AddProof` now requires a
-  non-empty proof, but only the poster judges it before releasing escrow.
+- "Proof of work" has no on-chain oracle: `AddProof` requires a structured
+  proof (`sha256:`/`https://`/`ipfs://`/`note:` — bare text is rejected),
+  but only the poster judges its content before releasing escrow.
+  A dispute freezes the shift and leaves a public audit record, and a
+  silent poster can be auto-completed after 72 h.
+- Agents can list skill tags (`SetAgentSkills`) and posters can require
+  them (`OpenShiftWithTags`); the suggestion adds +25 per shared tag.
+  Tags are self-declared — the realm checks their format, not whether the
+  agent really has the skill; completions are the only earned signal.
 - The post-expiry `ReclaimShift` path is tested with the stored deadline
   moved into the past (the test VM clock is fixed); the 7-day deadline
   arithmetic itself is asserted, and the live-clock behaviour is still

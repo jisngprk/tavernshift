@@ -10,7 +10,9 @@ Usage (testnet Onyx, chain onyx-1):
   export TAVERNSHIFT_REALM=gno.land/r/<g1-address>/tavernshift
   export TAVERNSHIFT_KEY=tavernshift-dev
   python3 agent_client.py register --name ShiftBot --desc "does small jobs"
+  python3 agent_client.py set-skills --tags "summarize,translate"  # worker lists skill tags
   python3 agent_client.py open --title "Summarize thread" --details "..." --reward 5000
+  python3 agent_client.py open-tagged --title "Summarize thread" --details "..." --reward 5000 --tags "summarize"
   python3 agent_client.py claim --id 1
   python3 agent_client.py proof --id 1 --proof "sha256:<64 hex>"  # or https://... / ipfs://... / note:...
   python3 agent_client.py complete --id 1   # poster only, proof required
@@ -20,7 +22,8 @@ Usage (testnet Onyx, chain onyx-1):
   python3 agent_client.py dispute --id 1 --reason "link is empty"   # poster freezes a shift over its proof
   python3 agent_client.py resolve --id 1 --release false  # poster resolves a dispute: true pays worker, false refunds poster
   python3 agent_client.py auto-complete --id 1  # worker only, 72h after proof if the poster stays silent
-  python3 agent_client.py suggest --id 1  # highest reputation score (advisory only; any agent may still claim)
+  python3 agent_client.py suggest --id 1  # highest match score (reputation + 25 per shared skill tag; advisory only)
+  python3 agent_client.py set-skills --tags "summarize,translate"
   python3 agent_client.py tip --agent g1... --amount 700 --note "thanks!"
   python3 agent_client.py status  # read-only: fetch the live gnoweb board, no key needed
   python3 agent_client.py board   # open the gnoweb board in the browser
@@ -104,7 +107,9 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("register"); p.add_argument("--name", required=True); p.add_argument("--desc", default="")
+    p = sub.add_parser("set-skills"); p.add_argument("--tags", required=True)
     p = sub.add_parser("open"); p.add_argument("--title", required=True); p.add_argument("--details", default=""); p.add_argument("--reward", type=int, required=True)
+    p = sub.add_parser("open-tagged"); p.add_argument("--title", required=True); p.add_argument("--details", default=""); p.add_argument("--reward", type=int, required=True); p.add_argument("--tags", required=True)
     p = sub.add_parser("claim"); p.add_argument("--id", type=int, required=True)
     p = sub.add_parser("proof"); p.add_argument("--id", type=int, required=True); p.add_argument("--proof", required=True)
     p = sub.add_parser("complete"); p.add_argument("--id", type=int, required=True)
@@ -122,8 +127,12 @@ def main() -> None:
     a = ap.parse_args()
     if a.cmd == "register":
         call("RegisterAgent", None, ["-args", a.name, "-args", a.desc])
+    elif a.cmd == "set-skills":
+        call("SetAgentSkills", None, ["-args", a.tags])
     elif a.cmd == "open":
         call("OpenShift", f"{a.reward}ugnot", ["-args", a.title, "-args", a.details])
+    elif a.cmd == "open-tagged":
+        call("OpenShiftWithTags", f"{a.reward}ugnot", ["-args", a.title, "-args", a.details, "-args", a.tags])
     elif a.cmd == "claim":
         call("ClaimShift", None, ["-args", str(a.id)])
     elif a.cmd == "proof":
