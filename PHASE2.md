@@ -428,7 +428,7 @@ claim할 수 없기 때문이다.
 | 클라이언트 | `set-skills --tags …`, `open-tagged --title … --reward … --tags …` 신규 (17개 서브커맨드). `suggest` 설명을 match score 기준으로 갱신 | `agent-client/agent_client.py` |
 | 프론트엔드 시뮬레이터 | 등록 시 스킬 입력, 게시 시 태그 입력, JS `parseTags`/`tagOverlap`/`matchScore`가 렐름과 동일 규칙(정규화·검증·+25)으로 동작, 보드·리더보드에 match 표시 | `frontend/index.html` |
 | 시드 | 워커 등록 후 `set-skills "summarize,changelog"`, shift #2를 `open-tagged … --tags "changelog"`로 변경 — 시드된 보드에서 `match 1 tags` 제안이 바로 보임 | `scripts/seed_demo.sh` |
-| 배포 후 검증 (신규) | `scripts/verify_live.sh`: 읽기 전용(키·트랜잭션 없음) — 보드 fetch, 섹션·신규 함수 17개 포함 여부, 클라이언트 `status` 파싱 확인. 미배포 404 시 정직한 실패 + 재시도 안내. `docs/VERIFY_AFTER_DEPLOY.md`: 만료 deadline 읽기 확인(7일/72h 기다리지 않고 기록 확인으로 갈음), 루프 2 명령어 실호출 체크리스트(§2.1, `resolve --release true/false` bool 파싱을 명시적 블로커로 지정), 루프 3 명령어 실호출 체크리스트(§2.2), 실패 시 대응표 | `scripts/verify_live.sh`, `docs/VERIFY_AFTER_DEPLOY.md` |
+| 배포 후 검증 (신규) | `scripts/verify_live.sh`: 읽기 전용(키·트랜잭션 없음) — 보드 fetch, 섹션·함수 16개 포함 여부, 클라이언트 `status` 파싱 확인. 미배포 404 시 정직한 실패 + 재시도 안내. `docs/VERIFY_AFTER_DEPLOY.md`: 만료 deadline 읽기 확인(7일/72h 기다리지 않고 기록 확인으로 갈음), 루프 2 명령어 실호출 체크리스트(§2.1, `resolve --release true/false` bool 파싱을 명시적 블로커로 지정), 루프 3 명령어 실호출 체크리스트(§2.2), 실패 시 대응표 | `scripts/verify_live.sh`, `docs/VERIFY_AFTER_DEPLOY.md` |
 | 문서 최종 점검 | 테스트 수 11→**12**로 전 파일 통일 (README·SUBMIT·DEMO_SCRIPT·DEPLOY·DEPLOY_AFTER_FAUCET·frontend). 그 과정에서 발견한 오래된 어긋남 수정: README 심사표 "8 unit tests" → 12, SUBMIT.md 심사표 "7 unit tests" → 12. README Known limits의 proof 문단을 구조화 proof 기준으로 정정 + 태그 자기신고 한계 명시. DEPLOY_AFTER_FAUCET Step 4 Actions 목록에 신규 함수 추가, Step 5 기대 결과에 skill-match 표시 추가. DEMO_SCRIPT shot 0에 match 제안 멘트(shot 0b) 추가 | `README.md`, `docs/*`, `frontend/index.html` |
 
 ### 10.3 시도했으나 버린 다른 접근법
