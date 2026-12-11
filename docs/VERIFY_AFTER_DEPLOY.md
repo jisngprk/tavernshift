@@ -17,8 +17,8 @@ TAVERNSHIFT_REALM=gno.land/r/<g1>/tavernshift scripts/verify_live.sh
 
 Expected: all PASS, including the loop-2/loop-3 functions
 (`DisputeShift`, `ResolveDispute`, `AutoCompleteShift`, `SetAgentSkills`,
-`OpenShiftWithTags`, `SuggestWorker`, `WorkerMatchScore`) listed on the
-Actions page. The 16 board-facing functions are 14 writes plus `SuggestWorker` and `WorkerMatchScore`; all 20 export names are also checked in deployed Source against the local realm. The installed Actions UI has 19 cards and omits `SuggestWorker`, which the verifier checks in Source. The other four are `Stats`, `ReputationScore`, `StatusLine`, `Render`. Board prose is not an API inventory. If the board 404s right after deploy, wait 30–60 s and retry; after
+`OpenShiftWithTags`, `SuggestWorker`, `WorkerMatchScore`) checked through
+Actions and Source as described below. The 16 board-facing functions are 14 writes plus `SuggestWorker` and `WorkerMatchScore`; all 20 export names are also checked in deployed Source against the local realm. The installed Actions UI has 19 cards and omits `SuggestWorker`, which the verifier checks in Source. The other four are `Stats`, `ReputationScore`, `StatusLine`, `Render`. Board prose is not an API inventory. If the board 404s right after deploy, wait 30–60 s and retry; after
 5 min check the tx at https://gpas.latest.testnets.gno.land.
 
 ## 1. Expiry / auto-complete deadline checks (read the board, no waiting)

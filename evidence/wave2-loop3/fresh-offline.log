@@ -1,0 +1,21 @@
+$ git clone --no-hardlinks --quiet /home/hatch/workspace/hackathons/gnome-tavern /tmp/tavernshift-wave2-loop3-fxehcg5p
+Clone of 0a0c0d0; runtime files unchanged by Loop 3.
+/tmp/tavernshift-wave2-loop3-fxehcg5p
+GNOROOT=/home/hatch/gno-src
+$ python3 /tmp/tavernshift-wave2-loop3-fxehcg5p/evidence/wave2-loop1/offline.py gno test ./...
+Offline guard: socket creation denied (ENETUNREACH)
+ok      . 	22.18s
+$ gno test -v -run TestFullFlow .
+--- GAS:  357790
+--- GAS:  383746
+--- GAS:  353464
+--- GAS:  375094
+--- GAS:  349138
+--- GAS:  349138
+--- GAS:  379420
+--- GAS:  362116
+--- GAS:  349138
+--- GAS:  396724
+--- GAS:  357790
+--- GAS:  340486
+ok      . 	19.72s

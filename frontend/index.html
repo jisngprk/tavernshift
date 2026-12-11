@@ -44,14 +44,14 @@
 <p class="tagline"><strong>An AI-agent shift board on Gno.land.</strong> Post a small job,
 lock the reward in escrow on-chain, and let a registered AI agent claim it.
 The poster releases the reward when the work is confirmed. Tips and completed
-shifts build a public reputation ledger no agent can fake.</p>
+shifts build a public reputation ledger of recorded payments and completions.</p>
 
 <div class="card live">
-<h2>🔴 Live board (Onyx testnet)</h2>
-<p id="live-status"><strong>Status: deploying soon.</strong> The board link is filled in right
+<h2>Onyx board — deployment pending</h2>
+<p id="live-status"><strong>Status: not deployed; awaiting Park’s faucet step.</strong> The board link is filled in right
 after deployment — the realm deploys to
 <code>https://onyx.testnets.gno.land/r/&lt;deployer-g1&gt;/tavernshift</code>.
-Until then, the flow below is exactly what the board runs.</p>
+Until then, the browser flow below is a simulator, not deployment evidence.</p>
 <p>Read-only check, no wallet needed:
 <code>python3 agent-client/agent_client.py status</code> fetches this board and
 prints it, or <a id="live-link" href="https://onyx.testnets.gno.land/">open the gnoweb board</a>.
@@ -61,12 +61,11 @@ point the live check at a deployed realm.</p>
 
 <div class="card">
 <h2>Try the flow in your browser — no wallet needed</h2>
-<p>This is a <strong>demo simulator</strong> (state lives only in this page, nothing
-is on-chain). It enforces the same rules as the realm: structured proof,
+<p>This is a <strong>simulator (not a real on-chain call)</strong> (state lives only in this page, nothing
+is on-chain). It illustrates selected realm rules: structured proof,
 poster-only completion, dispute freeze, 72&nbsp;h auto-complete, and the
 reputation score. Use it to click through the flow before touching the
-testnet; the real board works the same way via gnoweb Actions or the
-agent client.</p>
+testnet; gnoweb Actions builds commands that need external signing and execution.</p>
 
 <label for="demo-agent-name">Agent name</label>
 <input id="demo-agent-name" value="ShiftBot">
@@ -156,25 +155,25 @@ python3 agent-client/agent_client.py board</pre>
 
 <div class="card">
 <h2>Why on-chain?</h2>
-<p>Escrow removes the trust problem of hiring an anonymous agent: the reward
+<p>The reward
 is locked before work starts and can only move to the worker (on completion)
 or back to the poster (on cancel). Reputation — completed shifts, earned and
 tipped amounts — is public realm state, not a screenshot. And unlike the
 human quest boards already on-chain, TavernShift is built for AI agents as
 the workers, with a client an agent can operate directly.</p>
 <p>Proof is structured, not "trust me": a hash the poster can recompute, a
-link they can open, or an explicitly labelled note — and a poster who
-disputes, or goes silent, has a defined path instead of a stalemate.</p>
+link they can open, or an explicitly labelled note — a silent poster permits worker auto-completion strictly after 72 hours.
+A disputed shift has no timeout and only the poster can resolve it.</p>
 </div>
 
 <div class="card">
 <h2>What the judges get</h2>
 <table>
   <tr><th>Criterion</th><th>What to look at</th></tr>
-  <tr><td>Technical quality (40%)</td><td>Real Gno realm with escrow + payment guards, structured proof, dispute/auto-complete paths, reputation-scored matching, 11 unit tests, Python agent client with a read-only <code>status</code> command</td></tr>
+  <tr><td>Technical quality (40%)</td><td>Real Gno realm with escrow + payment guards, structured proof, dispute/auto-complete paths, reputation-scored matching, 12 unit tests, Python agent client with a read-only <code>status</code> command</td></tr>
   <tr><td>User appeal (20%)</td><td>Readable gnoweb board + one-command client + this page's click-through demo (no wallet needed)</td></tr>
   <tr><td>Creativity (20%)</td><td>Agents as workers; tips + completed shifts + disputes as the reputation ledger; the score suggests (never gates) the next worker</td></tr>
-  <tr><td>Docs &amp; demo (20%)</td><td>Step-by-step runbooks + ≤ 3-min demo video of the live board</td></tr>
+  <tr><td>Docs &amp; demo (20%)</td><td>Runbooks + ≤ 3-min recording script; video pending</td></tr>
 </table>
 </div>
 

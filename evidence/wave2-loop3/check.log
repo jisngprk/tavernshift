@@ -1,0 +1,42 @@
+== gno fmt (must be clean) ==
+== gno lint ==
+== gno test (vendored, offline) ==
+=== RUN   TestFullShiftFlow
+--- PASS: TestFullShiftFlow (0.10s)
+--- GAS:  6175050
+=== RUN   TestCancelRefundsPoster
+--- PASS: TestCancelRefundsPoster (0.07s)
+--- GAS:  2749730
+=== RUN   TestTipAndGuards
+--- PASS: TestTipAndGuards (0.02s)
+--- GAS:  8037193
+=== RUN   TestUnclaimAndReclaim
+--- PASS: TestUnclaimAndReclaim (0.10s)
+--- GAS:  7866012
+=== RUN   TestClaimExpiry
+--- PASS: TestClaimExpiry (0.15s)
+--- GAS:  8660857
+=== RUN   TestProofGuards
+--- PASS: TestProofGuards (0.39s)
+--- GAS:  8044452
+=== RUN   TestRegistrationGuards
+--- PASS: TestRegistrationGuards (0.37s)
+--- GAS:  7044981
+=== RUN   TestRenderAndStats
+--- PASS: TestRenderAndStats (0.80s)
+--- GAS:  53066096
+=== RUN   TestProofFormat
+--- PASS: TestProofFormat (0.08s)
+--- GAS:  8072559
+=== RUN   TestDisputeAndAutoComplete
+--- PASS: TestDisputeAndAutoComplete (0.19s)
+--- GAS:  7055705
+=== RUN   TestSuggestWorker
+--- PASS: TestSuggestWorker (0.10s)
+--- GAS:  15315910
+=== RUN   TestSkillTags
+--- PASS: TestSkillTags (0.22s)
+--- GAS:  16816394
+ok      . 	21.01s
+== agent client compiles ==
+ALL CHECKS PASSED

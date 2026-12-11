@@ -1,0 +1,10 @@
+PASS card RegisterAgent
+PASS card SetAgentSkills
+PASS card OpenShiftWithTags
+PASS card ClaimShift
+PASS card AddProof
+PASS card CompleteShift
+PASS control Key / Address
+PASS control Full Security
+PASS control Fast
+HTTP HTML inspection only; no browser signing, command execution, or payout.

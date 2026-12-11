@@ -1,0 +1,15 @@
+=== RUN   TestFullShiftFlow
+--- PASS: TestFullShiftFlow (0.10s)
+--- GAS:  6587379
+--- GAS:  457651
+--- GAS:  427369
+--- GAS:  448999
+--- GAS:  423043
+--- GAS:  423043
+--- GAS:  453325
+--- GAS:  436021
+--- GAS:  423043
+--- GAS:  470629
+--- GAS:  431695
+--- GAS:  414391
+ok      . 	11.84s

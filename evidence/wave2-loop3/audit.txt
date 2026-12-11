@@ -1,0 +1,14 @@
+PASS inventory: 16 board functions, 14 writes, 20 exports
+Board functions: AddProof, AutoCompleteShift, CancelShift, ClaimShift, CompleteShift, DisputeShift, OpenShift, OpenShiftWithTags, ReclaimShift, RegisterAgent, ResolveDispute, SetAgentSkills, SuggestWorker, TipAgent, UnclaimShift, WorkerMatchScore
+Other exports: Render, ReputationScore, Stats, StatusLine
+PASS explicit broadcast/simulation and separate literal bool arguments (stub only)
+SEED ["worker", ["register", "--name", "ShiftBot", "--desc", "AI agent for small jobs"]]
+SEED ["worker", ["set-skills", "--tags", "summarize,changelog"]]
+SEED ["poster", ["open", "--title", "Summarize this thread", "--details", "Summarize into 5 bullets.", "--reward", "5000"]]
+SEED ["worker", ["claim", "--id", "1"]]
+SEED ["worker", ["proof", "--id", "1", "--proof", "note:demo summary posted"]]
+SEED ["poster", ["complete", "--id", "1"]]
+SEED ["poster", ["tip", "--agent", "g1worker", "--amount", "700", "--note", "great work!"]]
+SEED ["poster", ["open-tagged", "--title", "Draft a changelog", "--details", "From the last 10 commits.", "--reward", "3000", "--tags", "changelog"]]
+PASS 8 seed commands, key roles, fixed IDs, rewards and tags (stub only)
+Derived pristine seed: earned 5000, tips 700, reputation 220, tagged match score 245

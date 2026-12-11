@@ -577,3 +577,55 @@ Loop 1 + Loop 2 are included in one local commit with “Wave 2 재검토” in 
 message. No push, public submission, account creation, payment, faucet,
 gnokey command or Onyx deployment was performed. Park's real-call results,
 funded addresses, deployed board URL and video remain pending.
+
+## Wave 2 재검토 — Loop 3 (2026-12-11)
+
+README-only judge path rehearsed from a separate local clone through offline
+`gno test`, local gnodev Content/Actions/Source and inspection of the six core
+flow cards. This was an HTTP/source rehearsal, not a timed human usability test
+or a completed browser transaction. Public clone URL/deployment/funded signers
+remain Park steps. Actions generates commands; it cannot independently create,
+claim and complete a shift. README and DEMO_SCRIPT now state this limit and
+provide the tested `TestFullShiftFlow` VM alternative and explicitly labelled
+“simulator (not a real on-chain call)”. No gnokey or signed call was run.
+
+The first screen now follows an agent looking for changelog work: declared
+skills → 25 points per shared tag plus completion/reward/tip reputation →
+advisory suggestion → claim → structured proof → payout. “Agent-only” describes
+intended use, not verified identity; tags do not gate claims. Removed the claim
+that escrow can never remain locked: disputed shifts have no timeout and only
+the poster resolves them. The demo uses a hash, but links/notes remain accepted;
+no hash-only requirement was invented.
+
+Copy pass covered README, DEMO_SCRIPT, SUBMIT and touched deployment/key/verify
+guides plus the linked frontend. Fixed frontend 11→12 tests, removed stale
+~430 realm-line count, corrected the manual seed's missing skills/tagged open,
+and replaced the worker's vague fee budget with 8000ugnot for four seed calls.
+Submission wording now states the match formula, proof gate and expiry limit.
+Undeployed board and unrecorded video are marked pending. Actual gnoweb/terminal
+footage only; local chain and simulator footage require explicit labels.
+
+Final checks:
+
+- `scripts/check.sh`: PASS, fmt/lint clean, 12/12 named tests, client syntax.
+- Fresh local clone `/tmp/tavernshift-wave2-loop3-fxehcg5p` of `0a0c0d0`:
+  `GNOROOT=/home/hatch/gno-src`, socket-blocked `gno test ./...`: PASS (22.18s).
+  Realm/client/scripts unchanged in this loop. Corrected quickstart command
+  `gno test -v -run TestFullShiftFlow .`: explicit PASS (11.84s).
+- Initial quickstart draft used `TestFullFlow`, which selected zero tests even
+  though exit 0; corrected before final docs. Original output retained.
+- Local gnodev: HTTP 200 Content/Actions/Source; 19 cards, 20 exports, missing
+  SuggestWorker card handled via Source. First sandbox attempt did not become
+  ready; approved localhost run passed. Disposable state/logs removed.
+- Inventory: 16 board functions = 14 writes + 2 matching reads; all 20 exports.
+  Seed stub audit PASS; verifier fixture 46 PASS / 0 FAIL, negative cases pass.
+- Full numeric-line inventory and source/formula audit saved under
+  `evidence/wave2-loop3/`; external contest dates/weights remain previously
+  attributed research, not newly verified facts. Historical entries unchanged.
+- Listed cliché scan: no hits in README/docs/frontend. Textual submission
+  read-through completed; no audio/video or screenshot claimed as produced.
+
+Evidence and every blocker/fix: `evidence/wave2-loop3/README.md`.
+PLAN-RERUN.md remains untouched, SHA-256
+`e4297accc33544936193417bcda3992a3d3c0169fa1c2cb18239ac275c2a288b`.
+No account, faucet, gnokey, deployment, payment, submission or push action.

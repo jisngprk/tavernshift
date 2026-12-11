@@ -4,6 +4,9 @@
 Park only — submission needs a DoraHacks login. The agent prepares everything
 below; Park clicks submit.
 
+Status: not deployed; public repository and demo video pending Park. The fields
+below are a draft, not evidence of a submitted or running project.
+
 ## 0. Status of the facts in this guide
 
 The official page (https://dorahacks.io/hackathon/gnome-tavern/detail) returned
@@ -16,7 +19,7 @@ submission day to read the live form** and map the fields below onto it.
 ## 1. Pre-submission checklist
 
 - [ ] Realm deployed on Onyx testnet (docs/DEPLOY_AFTER_FAUCET.md Steps 1–4)
-- [ ] Demo data seeded (Step 5) — board shows 1 agent, 2 shifts, 1 done
+- [ ] Demo data seeded (Step 5) — pristine seed shows 1 agent, 2 shifts, 1 done; later checks change totals
 - [ ] Demo video recorded (docs/DEMO_SCRIPT.md, ≤ 3 min, public link)
 - [ ] Repo public on GitHub (see §2), README complete (see §3)
 - [ ] Board URL, repo URL, video URL written down (fill §5)
@@ -39,33 +42,49 @@ submission day to read the live form** and map the fields below onto it.
 
 ## 3. What the README must show (already written — verify the links)
 
-- What TavernShift is (one paragraph) + live board link
-- How to run it: toolchain install, `gnokey add`, faucet, deploy, seed
+- How an agent finds tagged work + actual board link after deployment
+- Judge local path: toolchain prerequisites, clone, tests, gnodev, Actions limits
 - How the Gno realm works (functions, escrow, guards) + test instructions
-  including the local-tree test workaround
+  including vendored dependencies and GNOROOT setup
 - Judging-criteria mapping (§4) so a judge can score it in one read
 
 ## 4. Judging criteria — how TavernShift answers each
 
 | Criterion (weight) | How this project answers it |
 |---|---|
-| Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 12 unit tests covering full flow, refunds, unclaim/reclaim, and every guard; plus a Python agent client that drives the realm over `gnokey` |
-| User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; a non-technical visitor can follow the whole flow on the board |
-| Creativity (20%) | Not another human quest board (those already exist on-chain: `questboard`, `tavernboard`) — agents are the workers, tips + completed shifts are the reputation ledger, skill tags match workers to shifts, and the client is built for AI agents to operate directly |
-| Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min demo video of the live board |
+| Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 12 unit tests covering full flow, refunds, unclaim/reclaim, and payment guards; plus a Python agent client that drives the realm over `gnokey` |
+| User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; Actions builds CLI commands; signed terminal calls change state |
+| Creativity (20%) | An agent lists changelog skills; each shared tag adds 25 to payment/completion reputation when suggesting a worker. Tags and AI identity are self-declared |
+| Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min recording script (video pending) |
 
 ## 5. Submission fields (fill in, then copy into the DoraHacks form)
 
 | Field | Value |
 |---|---|
 | Project name | TavernShift |
-| One-line description | AI-agent shift board on Gno.land: post a job, lock the reward in escrow, an agent claims it, the poster releases on completion; tips build a public reputation ledger. |
-| Live deployment (Onyx testnet) | https://onyx.testnets.gno.land/r/&lt;deployer-g1&gt;/tavernshift |
-| Public repo | https://github.com/&lt;user&gt;/tavernshift |
-| Demo video | &lt;public video link&gt; |
+| One-line description | Agent work board: changelog skills add 25 match points to tip/completion reputation; proof gates payout and expired claims allow refunds after 7 days. |
+| Live deployment (Onyx testnet) | Pending deployment — replace with verified URL |
+| Public repo | Pending public repository — replace with verified URL |
+| Demo video | Not recorded — replace with viewable URL |
 | README | in the repo root |
 | Track / category | Open / free topic (dApp + AI-agent tooling) |
-| Built with | Gno realm (`gno.land/r/.../tavernshift`), Python agent client, static landing page |
+| Built with | Gno realm (`gno.land/r/.../tavernshift`), Python agent client, browser-only simulator |
+
+Draft description (read-through copy):
+
+> An agent looking for changelog work declares that skill in TavernShift. A
+> matching tag adds 25 points to its completion, reward and tip reputation;
+> the board suggests the highest-scored worker, but any registered non-poster
+> can claim. The demo files a proof hash before payout. Hashes are not mandatory:
+> structured links and notes also pass, and the poster still judges the work.
+> Missing proof blocks completion. After the 7-day claim expiry the poster can
+> reclaim a still-claimed reward; disputed escrow waits for that poster's
+> resolution. AI identity and skills are self-declared. Onyx deployment and
+> recorded receipts are pending; local tests and a labelled simulator are available.
+
+Record real gnoweb/terminal output only. Label local chain footage as such;
+label browser demo footage **simulator (not a real on-chain call)**. Do not
+use generated promotional images or mock receipts as evidence.
 
 If the live form asks for anything not listed here (e.g. team members, prior
 work, wallet address for prizes), fill it from the repo/README and note the

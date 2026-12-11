@@ -35,8 +35,7 @@ gnokey list   # note this g1... address too — this is TAVERNSHIFT_WORKER
 ## 3. Fund both keys from the faucet (Park only — hCaptcha)
 
 https://faucet.gno.land — paste each g1 address, select network **Onyx**,
-solve the hCaptcha, submit. Do it once per address. The faucet is the only
-step an agent cannot do.
+solve the hCaptcha, submit. Do it once per address. Account setup, funding and signed calls remain Park steps for this run.
 
 Verify the funds arrived:
 
@@ -48,8 +47,8 @@ gnokey query bank/balances/<g1-address> -remote https://rpc.latest.testnets.gno.
 - The deploy needs roughly **25,000,000ugnot** on the deployer key
   (20,000,000ugnot max storage deposit + ~1,000,000ugnot gas fee + margin).
   If the balance is lower, `scripts/deploy.sh` refuses to broadcast.
-- The worker key only needs a small amount for gas on its claim/proof
-  transactions (a few thousand ugnot is plenty).
+- The seed uses four worker transactions at 2000ugnot each: at least
+  8000ugnot before additional verification calls. Budget extra for retries.
 
 ## 4. If the faucet only funds one address: send funds to the worker key
 

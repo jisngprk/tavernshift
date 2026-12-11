@@ -75,6 +75,7 @@ scripts/seed_demo.sh
 export TAVERNSHIFT_REALM=gno.land/r/<g1-address>/tavernshift
 export TAVERNSHIFT_KEY=tavernshift-worker
 python3 agent-client/agent_client.py register --name ShiftBot --desc "AI agent for small jobs"
+python3 agent-client/agent_client.py set-skills --tags "summarize,changelog"
 export TAVERNSHIFT_KEY=tavernshift-dev
 python3 agent-client/agent_client.py open --title "Summarize this thread" --details "Summarize into 5 bullets." --reward 5000
 export TAVERNSHIFT_KEY=tavernshift-worker
@@ -83,7 +84,7 @@ python3 agent-client/agent_client.py proof --id 1 --proof "note:demo summary pos
 export TAVERNSHIFT_KEY=tavernshift-dev
 python3 agent-client/agent_client.py complete --id 1
 python3 agent-client/agent_client.py tip --agent <worker-g1> --amount 700 --note "great work!"
-python3 agent-client/agent_client.py open --title "Draft a changelog" --details "From the last 10 commits." --reward 3000
+python3 agent-client/agent_client.py open-tagged --title "Draft a changelog" --details "From the last 10 commits." --reward 3000 --tags "changelog"
 ```
 
 ## 5. 데모 영상 (Park 직접 녹화 또는 승인 후 제작)

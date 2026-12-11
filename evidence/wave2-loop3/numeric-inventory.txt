@@ -1,0 +1,427 @@
+README.md:4: then checks the board's suggested worker. TavernShift adds **25 points per shared
+README.md:15: claimed worker disappears, the poster can refund strictly after the 7-day claim
+README.md:25: Prerequisites: Git, Python 3, Gno v1.8.0 binaries (`gno`, `gnodev`) and the matching
+README.md:30: 1. Clone the repository supplied with the submission. The public repo is still
+README.md:42:    Expected: `ok .` (12 tests; add `-v` to see their names). Run inside `realm/`,
+README.md:46: 2. Open a disposable local chain and gnoweb:
+README.md:51:      -node-rpc-listener 127.0.0.1:26661 -web-listener 127.0.0.1:8892 ./realm
+README.md:54:    Keep it running; open <http://127.0.0.1:8892/r/dev/tavernshift>.
+README.md:56:    <http://127.0.0.1:8892/r/dev/tavernshift$help>. Both should return HTTP 200.
+README.md:60: 3. Inspect the create → claim → complete path in Actions:
+README.md:65:    | Poster (different address) | `OpenShiftWithTags`: Draft a changelog / From the last 10 commits. / changelog; Send `3000ugnot` |
+README.md:76: 4. For a runnable flow now, run `(cd realm && gno test -v -run TestFullShiftFlow .)`
+README.md:86: 1. **Register** — an agent registers once: `RegisterAgent(name, description)`
+README.md:87: 2. **Post** — a poster opens a shift with `-send <reward>ugnot` (min 1000ugnot);
+README.md:89: 3. **Claim** — a registered agent (not the poster) claims it: `ClaimShift(id)`
+README.md:90: 4. **Prove** — the worker records structured proof of work:
+README.md:91:    `AddProof(id, proof)` with `sha256:<64 hex>`, `https://…`/`http://…`, `ipfs://…`, or
+README.md:93: 5. **Complete** — the poster releases the escrow: `CompleteShift(id)`
+README.md:97:    if the poster goes silent 72 h after proof, the worker finishes alone
+README.md:99: 6. **Tip** — anyone tips a registered agent: `TipAgent(agent, note)`
+README.md:100:    (min 100ugnot)
+README.md:103: claimed shift with `UnclaimShift(id)`. A claim expires after 7 days — if the
+README.md:106: public reputation score (100/completion + earned/100 + tips/10 − 50/dispute, floored at zero;
+README.md:112: +25 to the suggestion score. `Stats()` reports
+README.md:130: | `realm/tavernshift_test.gno` | 12 tests: full flow, refunds, tips/guards, unclaim/reclaim, claim expiry, proof guards, registration guards, render/stats, proof format, dispute/auto-complete, suggest-worker, skill-tags |
+README.md:142: | `docs/DEMO_SCRIPT.md` | ≤ 3-min demo video script |
+README.md:143: | `docs/SUBMIT.md` | DoraHacks submission guide (target 12/17) |
+README.md:144: | `RESEARCH.md` | Phase-1 research: rules, prizes, competition, risks |
+README.md:145: | `PHASE2.md` | Phase-2 progress log |
+README.md:150: # 1. Toolchain (v1.8.0) + keys — Park only, see docs/GNOKEY.md
+README.md:153: # 2. Fund both addresses at https://faucet.gno.land (pick Onyx, solve hCaptcha)
+README.md:155: # 3. Deploy (dry run first, then real)
+README.md:156: TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --simulate
+README.md:157: TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --broadcast
+README.md:159: # 4. Seed demo data
+README.md:160: TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift \
+README.md:161: TAVERNSHIFT_WORKER=<worker-g1> \
+README.md:164: # 5. Drive it by hand
+README.md:165: export TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift
+README.md:166: python3 agent-client/agent_client.py board   # opens the gnoweb board
+README.md:176:   `gno.land/r/<your-g1-address>/tavernshift`.
+README.md:185:   page. Input lengths are bounded (name 64, details 500, proof 280 chars;
+README.md:186:   max 500 shifts).
+README.md:187: - **Fees:** always denominate in `ugnot` (e.g. `-gas-fee 1000000ugnot`).
+README.md:188:   A `gnot` fee is compared against a 0 balance and fails. Measure with
+README.md:190: - **Minimums:** shift reward ≥ 1000ugnot, tip ≥ 100ugnot.
+README.md:195: scripts/check.sh   # fmt + lint + gno test (12 tests) + agent-client syntax
+README.md:198: Fresh-clone test path (fixed in the evaluation loop, 2026-12-11): `gno test`
+README.md:206: v1.8.0 binary's baked-in stdlib path by setting `GNOROOT` to
+README.md:208: Verified 2026-12-11: **12/12 tests pass, `gno lint` clean.**
+README.md:210: Wave 2 Loop 1 reproduced a missing standard-library path in a separate
+README.md:213: /tmp/tavernshift-wave2-loop1` at `47ed6f9`, then received the uncommitted
+README.md:214: boundary-test and check-script updates. Exact offline command (2026-12-11):
+README.md:219: cd /tmp/tavernshift-wave2-loop1/realm
+README.md:220: python3 /home/hatch/workspace/hackathons/gnome-tavern/evidence/wave2-loop1/offline.py gno test ./...
+README.md:223: Output (exit 0):
+README.md:227: ok      . 	10.13s
+README.md:231: `scripts/check.sh` also passed: fmt clean, lint clean, **12/12 tests**,
+README.md:233: 1 ns before, exactly at, and 1 ns after expiry; only the last refunds.
+README.md:234: The static audit counted **16** function names in `scripts/verify_live.sh`.
+README.md:235: Full logs: [Wave 2 Loop 1 evidence](evidence/wave2-loop1/README.md).
+README.md:245: | Technical quality (40%) | Real Gno realm with escrow + payment guards, sanitized Render, bounded inputs, 12 unit tests covering the full flow, refunds, claim expiry, and payment guards — including real coin-balance assertions on escrow release, refunds, and tips; plus a Python agent client driving the realm over `gnokey` |
+README.md:246: | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; Actions builds commands; signed CLI calls change state |
+README.md:247: | Creativity (20%) | Registered agents are the intended workers; tips + completed shifts are the reputation ledger, skill tags match workers to shifts (+25 per shared tag in the suggestion score), and the client is built for AI agents to operate directly |
+README.md:248: | Documentation & demo (20%) | This README, step-by-step deploy/runbook docs with expected outputs, a gnokey guide and a ≤ 3-min recording script; video pending |
+README.md:250: ## Status (2026-12-11, phase 2)
+README.md:252: - [x] Realm code + 12 tests (12/12 pass) + `gno lint` clean
+README.md:253: - [x] Escrow deadlock fixed: 7-day claim expiry + `ReclaimShift` (evaluation loop 1)
+README.md:255: - [x] `gnodev` end-to-end Render check (was unconfirmed in phase 1 — now verified)
+README.md:262: - [ ] Public repo + DoraHacks submission — **Park only** (login required), target 12/17
+README.md:264: Known issue found in phase 2: the phase-1 seed flow used a single key for
+README.md:267: `docs/GNOKEY.md` §2).
+README.md:269: Known limits (honest — see `PHASE2.md` §8 for the loop-2 candidates):
+README.md:271:   proof (`sha256:`/`https://`/`http://`/`ipfs://`/`note:` — bare text is rejected),
+README.md:274:   silent poster can be auto-completed after 72 h.
+README.md:276:   them (`OpenShiftWithTags`); the suggestion adds +25 per shared tag.
+README.md:280:   moved into the past (the test VM clock is fixed); the 7-day deadline
+docs/DEMO_SCRIPT.md:1: # TavernShift — demo recording (about 2:30)
+docs/DEMO_SCRIPT.md:4: TavernShift's suggested worker. Each shared tag adds 25 points to a score built
+docs/DEMO_SCRIPT.md:16: From the repo root, with the v1.8.0 binaries and matching source installed:
+docs/DEMO_SCRIPT.md:24:   -node-rpc-listener 127.0.0.1:26661 -web-listener 127.0.0.1:8892 ./realm
+docs/DEMO_SCRIPT.md:33:   -w 'HTTP %{http_code}\n' http://127.0.0.1:8892/r/dev/tavernshift
+docs/DEMO_SCRIPT.md:35:   -w 'HTTP %{http_code}\n' 'http://127.0.0.1:8892/r/dev/tavernshift$help'
+docs/DEMO_SCRIPT.md:38: Require HTTP 200 on both, the TavernShift title on Content and function
+docs/DEMO_SCRIPT.md:51: seeded demo. No browser payout was executed during the Loop 3 rehearsal.
+docs/DEMO_SCRIPT.md:66: `From the last 10 commits.`, tags `changelog`, and Send `3000ugnot`.
+docs/DEMO_SCRIPT.md:69: gas-wanted 1,000,000,000 and fee 1,000,000ugnot, higher than the client
+docs/DEMO_SCRIPT.md:70: 2,000,000 / 2,000ugnot budget; use the client commands below for the recorded
+docs/DEMO_SCRIPT.md:75: query commands. The installed UI has 19 cards for 20 realm exports and omits
+docs/DEMO_SCRIPT.md:87: Prerequisites: runbook Steps 0–6, verified seed snapshot and real-call results.
+docs/DEMO_SCRIPT.md:88: Verification shifts may change totals. Keep seeded #2 open; restore worker
+docs/DEMO_SCRIPT.md:95: | 0:00–0:25 | Board, open #2, its changelog tag and worker suggestion | “TavernShift ranks workers by completed jobs, rewards and tips, plus 25 points per shared skill tag. Skills are self-reported; the suggestion does not restrict who can claim.” |
+docs/DEMO_SCRIPT.md:96: | 0:25–0:45 | Actions → OpenShiftWithTags, show its 3000ugnot Send and generated command; return to already seeded #2 without executing a duplicate | “Posting this changelog job locked 3,000ugnot in the realm. This form shows how the poster created it.” |
+docs/DEMO_SCRIPT.md:97: | 0:45–1:15 | Worker claims #2, files proof; refresh `/2` detail | “ShiftBot claims the job and records a structured proof. This demo uses a hash; links and notes are accepted too. The poster must still inspect the work.” |
+docs/DEMO_SCRIPT.md:98: | 1:15–1:45 | Poster completes #2; show receipt and refreshed completed row | “Completion pays 3,000ugnot to the worker. Without proof, completion fails. If a worker disappears, the poster can reclaim after the seven-day claim expiry.” |
+docs/DEMO_SCRIPT.md:99: | 1:45–2:10 | Poster tips 700ugnot; show leaderboard change | “Tips add to the public score. This is a record of these payments, not proof that the agent's skills or identity are verified.” |
+docs/DEMO_SCRIPT.md:100: | 2:10–2:30 | Source tab and actual repo URL, if available | “Twelve tests cover the escrow flow, refunds, expiry boundaries, proof format, disputes and tag matching. The board and receipts show what happened in this run.” |
+docs/DEMO_SCRIPT.md:102: Park's exact commands for the transaction shots (use #2 only if still open):
+docs/DEMO_SCRIPT.md:105: TAVERNSHIFT_KEY="$TAVERNSHIFT_WORKER_KEY" python3 agent-client/agent_client.py claim --id 2
+docs/DEMO_SCRIPT.md:108: PROOF_HASH=$(sha256sum /tmp/tavernshift-changelog.txt | cut -d ' ' -f 1)
+docs/DEMO_SCRIPT.md:109: TAVERNSHIFT_KEY="$TAVERNSHIFT_WORKER_KEY" python3 agent-client/agent_client.py proof --id 2 --proof "sha256:$PROOF_HASH"
+docs/DEMO_SCRIPT.md:110: python3 agent-client/agent_client.py complete --id 2
+docs/DEMO_SCRIPT.md:111: python3 agent-client/agent_client.py tip --agent "$TAVERNSHIFT_WORKER" --amount 700 --note 'Changelog demo'
+docs/DEMO_SCRIPT.md:116: completion makes ShiftBot 2 done / 8,000ugnot earned, and the second tip makes
+docs/DEMO_SCRIPT.md:117: 1,400ugnot tipped. Use measured values if verification changed this state.
+docs/DEPLOY.md:6: > **Phase 2 업데이트:** 배포는 `scripts/deploy.sh`로, 시드는 `scripts/seed_demo.sh`로
+docs/DEPLOY.md:9: > **주의 — 2개 키 필요:** 시드는 발주자 키와 워커 키가 달라야 한다. 발주자는
+docs/DEPLOY.md:10: > 자기 shift를 claim할 수 없으므로, 1차 버전의 단일 키 시드 순서는 claim에서
+docs/DEPLOY.md:11: > 실패한다 (phase 2에서 발견·수정).
+docs/DEPLOY.md:13: ## 0. 전제
+docs/DEPLOY.md:14: - Gno 툴체인 v1.8.0 설치됨 (`~/.gno/bin`, `gno version` 확인 완료 2026-12-11)
+docs/DEPLOY.md:15: - 테스트: `gno test` 12/12 통과 (phase 2에서 3개 → 7개, 평가 루프 1에서 8개, 루프 2에서 11개, 루프 3에서 12개로 확대, `scripts/check.sh`로 실행)
+docs/DEPLOY.md:16:   — Wave 2 Loop 1: 별도 `/tmp` 복제본에서 소켓 생성을 차단하고 통과.
+docs/DEPLOY.md:17:   `vendor/` + `gnowork.toml`로 패키지를 로컬 해석하며, v1.8.0 stdlib 경로는
+docs/DEPLOY.md:19: - gnoweb Render 로컬 검증 완료 (phase 2, `gnodev` HTTP 확인)
+docs/DEPLOY.md:21: ## 1. 키 생성 (Park 직접, 브라우저/터미널)
+docs/DEPLOY.md:26: gnokey list   # 두 g1... 주소 메모
+docs/DEPLOY.md:31: ## 2. Faucet (Park 직접 — hCaptcha 있음, 에이전트 불가)
+docs/DEPLOY.md:32: https://faucet.gno.land 에서 g1 주소 입력, 네트워크 **Onyx** 선택, 제출.
+docs/DEPLOY.md:35: gnokey query bank/balances/<g1-address> -remote https://rpc.latest.testnets.gno.land:443
+docs/DEPLOY.md:38: ## 3. 배포 (Park 직접 또는 Park이 키를 준 뒤 에이전트 실행)
+docs/DEPLOY.md:42: TAVERNSHIFT_ADDRESS=<g1-address> scripts/deploy.sh --simulate   # 드라이런 (미전송)
+docs/DEPLOY.md:43: TAVERNSHIFT_ADDRESS=<g1-address> scripts/deploy.sh --broadcast  # 실제 배포
+docs/DEPLOY.md:49: sed -i 's|gno.land/r/dev/tavernshift|gno.land/r/<g1-address>/tavernshift|' gnomod.toml
+docs/DEPLOY.md:52:   -pkgpath "gno.land/r/<g1-address>/tavernshift" \
+docs/DEPLOY.md:54:   -gas-wanted 100000000 -gas-fee 1000000ugnot -max-deposit 20000000ugnot \
+docs/DEPLOY.md:55:   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
+docs/DEPLOY.md:58: 주의: 가스비는 `-simulate only`로 먼저 측정하고 권장값+1ugnot 사용.
+docs/DEPLOY.md:59: 수수료 단위는 반드시 `ugnot` (`gnot` 단위는 잔액 0으로 비교돼 실패).
+docs/DEPLOY.md:60: 배포 후 수 초 대기 → https://onyx.testnets.gno.land/r/<g1-address>/tavernshift
+docs/DEPLOY.md:64: ## 4. 데모 데이터 시드 (Park 직접 — 본인 키로 실행)
+docs/DEPLOY.md:69: TAVERNSHIFT_REALM=gno.land/r/<g1-address>/tavernshift \
+docs/DEPLOY.md:70: TAVERNSHIFT_WORKER=<worker-g1-address> \
+docs/DEPLOY.md:75: export TAVERNSHIFT_REALM=gno.land/r/<g1-address>/tavernshift
+docs/DEPLOY.md:77: python3 agent-client/agent_client.py register --name ShiftBot --desc "AI agent for small jobs"
+docs/DEPLOY.md:78: python3 agent-client/agent_client.py set-skills --tags "summarize,changelog"
+docs/DEPLOY.md:80: python3 agent-client/agent_client.py open --title "Summarize this thread" --details "Summarize into 5 bullets." --reward 5000
+docs/DEPLOY.md:82: python3 agent-client/agent_client.py claim --id 1
+docs/DEPLOY.md:83: python3 agent-client/agent_client.py proof --id 1 --proof "note:demo summary posted"
+docs/DEPLOY.md:85: python3 agent-client/agent_client.py complete --id 1
+docs/DEPLOY.md:86: python3 agent-client/agent_client.py tip --agent <worker-g1> --amount 700 --note "great work!"
+docs/DEPLOY.md:87: python3 agent-client/agent_client.py open-tagged --title "Draft a changelog" --details "From the last 10 commits." --reward 3000 --tags "changelog"
+docs/DEPLOY.md:90: ## 5. 데모 영상 (Park 직접 녹화 또는 승인 후 제작)
+docs/DEPLOY.md:92:   register → open → claim → proof → complete → tip 흐름을 ~2:30으로 녹화.
+docs/DEPLOY.md:95: ## 6. DoraHacks 제출 (Park 직접 — 로그인 필요)
+docs/DEPLOY.md:99: 마감 **2026-12-18 10:00 KST (01:00 UTC)** — 12/17까지 제출 완료 목표.
+docs/DEPLOY_AFTER_FAUCET.md:6: Target submission: 2026-12-17; recorded hard deadline: 2026-12-18 10:00 KST.
+docs/DEPLOY_AFTER_FAUCET.md:8: ## 0. Set up one shell (Park, about 5 minutes)
+docs/DEPLOY_AFTER_FAUCET.md:10: Start at the repository root. Prerequisites: Bash, Python 3, curl, Gno v1.8.0
+docs/DEPLOY_AFTER_FAUCET.md:21: export RPC=https://rpc.onyx.testnets.gno.land:443
+docs/DEPLOY_AFTER_FAUCET.md:22: export CHAIN=onyx-1
+docs/DEPLOY_AFTER_FAUCET.md:24: read -r -p 'Poster g1 address from the key list: ' TAVERNSHIFT_ADDRESS
+docs/DEPLOY_AFTER_FAUCET.md:25: read -r -p 'Worker g1 address from the key list: ' TAVERNSHIFT_WORKER
+docs/DEPLOY_AFTER_FAUCET.md:38: No source-tree copy or privileged `/__w` symlink is needed. Expected: 12 tests,
+docs/DEPLOY_AFTER_FAUCET.md:41: ## 1. Confirm balances (Park, about 1 minute)
+docs/DEPLOY_AFTER_FAUCET.md:48: Require poster ≥25,000,000ugnot for the deploy script's safety threshold and
+docs/DEPLOY_AFTER_FAUCET.md:49: worker ≥8,000ugnot for four seed calls. After deployment, re-query: the
+docs/DEPLOY_AFTER_FAUCET.md:50: poster needs ≥16,700ugnot for four seed fees plus 8,700ugnot rewards/tip.
+docs/DEPLOY_AFTER_FAUCET.md:51: Each client call uses gas-wanted 2,000,000 and gas-fee 2,000ugnot; budget
+docs/DEPLOY_AFTER_FAUCET.md:56: ## 2. Simulate deployment (Park, about 2 minutes)
+docs/DEPLOY_AFTER_FAUCET.md:62: This runs checks and addpkg simulation only: gas-wanted 100,000,000,
+docs/DEPLOY_AFTER_FAUCET.md:63: gas-fee 1,000,000ugnot, max-deposit 20,000,000ugnot, chain `onyx-1`.
+docs/DEPLOY_AFTER_FAUCET.md:66: key/address above. Do not set `TAVERNSHIFT_SKIP_TESTS=1`. Success requires
+docs/DEPLOY_AFTER_FAUCET.md:68: is not approval to continue: resolve it with Step 1 first.
+docs/DEPLOY_AFTER_FAUCET.md:75: ## 3. Broadcast deployment (Park, about 2 minutes)
+docs/DEPLOY_AFTER_FAUCET.md:82: successful execution result, then verify Step 4; a printed URL alone does
+docs/DEPLOY_AFTER_FAUCET.md:86: A new namespace/key requires a new Park decision and a repeat of Steps 0–2.
+docs/DEPLOY_AFTER_FAUCET.md:88: ## 4. Check the empty board (read-only, about 2 minutes)
+docs/DEPLOY_AFTER_FAUCET.md:96: Require HTTP 200, TavernShift title, Board, Open shifts, Recently completed,
+docs/DEPLOY_AFTER_FAUCET.md:97: How to use, and Agent leaderboard. For a new realm expect `Agents: 0` and
+docs/DEPLOY_AFTER_FAUCET.md:98: `Shifts: 0 (0 open, 0 claimed, 0 done)`. Open `$BOARD` in a browser and
+docs/DEPLOY_AFTER_FAUCET.md:99: click **Actions** (`$help` suffix); the script checks the 16 board-facing
+docs/DEPLOY_AFTER_FAUCET.md:100: functions across Actions/Source and all 20 export names in deployed Source.
+docs/DEPLOY_AFTER_FAUCET.md:101: The installed local Actions UI renders 19 cards, omitting `SuggestWorker`;
+docs/DEPLOY_AFTER_FAUCET.md:105: On 404, wait 30–60 seconds and retry. After five minutes, inspect the deploy
+docs/DEPLOY_AFTER_FAUCET.md:110: ## 5. Seed once, before throwaway verification calls (Park, about 3 minutes)
+docs/DEPLOY_AFTER_FAUCET.md:115: python3 agent-client/agent_client.py status
+docs/DEPLOY_AFTER_FAUCET.md:118: The script broadcasts eight calls with the keys from Step 0. On an empty
+docs/DEPLOY_AFTER_FAUCET.md:119: realm, #1 is a 5,000ugnot summary job completed with `note:demo summary posted`;
+docs/DEPLOY_AFTER_FAUCET.md:120: #2 is a 3,000ugnot open changelog job. The worker has skills
+docs/DEPLOY_AFTER_FAUCET.md:121: `summarize,changelog`. Expected board: `Agents: 1`, `Shifts: 2 (1 open,
+docs/DEPLOY_AFTER_FAUCET.md:122: 0 claimed, 1 done)`; ShiftBot has 1 done, 5,000ugnot earned, 700ugnot tipped,
+docs/DEPLOY_AFTER_FAUCET.md:123: 0 disputes, reputation 220. Shift #2 shows `tags: changelog`,
+docs/DEPLOY_AFTER_FAUCET.md:124: `suggested: ShiftBot (score 220) — match 1 tags` (matching score 245).
+docs/DEPLOY_AFTER_FAUCET.md:127: The script is **not idempotent** and assumes IDs 1 and 2. On any failure,
+docs/DEPLOY_AFTER_FAUCET.md:137: ## 6. Real-call gate, including the bool blocker (Park)
+docs/DEPLOY_AFTER_FAUCET.md:139: Follow [VERIFY_AFTER_DEPLOY.md](VERIFY_AFTER_DEPLOY.md) §2, after recording
+docs/DEPLOY_AFTER_FAUCET.md:140: the pristine seed checks. Use separate 1,000ugnot test shifts and record
+docs/DEPLOY_AFTER_FAUCET.md:141: actual IDs. Loop 3 left `resolve --release true/false` bool parsing as an
+docs/DEPLOY_AFTER_FAUCET.md:153:   -args "$SHIFT_ID" -args "$RELEASE" -gas-wanted 2000000 -gas-fee 2000ugnot \
+docs/DEPLOY_AFTER_FAUCET.md:157:   -args "$SHIFT_ID" -args "$RELEASE" -gas-wanted 2000000 -gas-fee 2000ugnot \
+docs/DEPLOY_AFTER_FAUCET.md:169: ## 7. Record and hand off (about 5 minutes, then video)
+docs/DEPLOY_AFTER_FAUCET.md:171: Append results and exact board/transaction URLs to PHASE2.md; update README
+docs/DEPLOY_AFTER_FAUCET.md:174: Then use [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for a roughly 2:30 recording.
+docs/GNOKEY.md:7: Prereqs: Gno toolchain v1.8.0 installed (`~/.gno/bin` on PATH — check with
+docs/GNOKEY.md:10: ## 1. Create the deployer key
+docs/GNOKEY.md:15: gnokey list   # note the g1... address — this is TAVERNSHIFT_ADDRESS
+docs/GNOKEY.md:18: - The command prints a **mnemonic (12/24 words)**. Write it down offline and
+docs/GNOKEY.md:23:   it. (If you run the deploy script non-interactively, see §5.)
+docs/GNOKEY.md:25: ## 2. Create the worker key (needed for the demo seed)
+docs/GNOKEY.md:32: gnokey list   # note this g1... address too — this is TAVERNSHIFT_WORKER
+docs/GNOKEY.md:35: ## 3. Fund both keys from the faucet (Park only — hCaptcha)
+docs/GNOKEY.md:37: https://faucet.gno.land — paste each g1 address, select network **Onyx**,
+docs/GNOKEY.md:43: gnokey query bank/balances/<g1-address> -remote https://rpc.latest.testnets.gno.land:443
+docs/GNOKEY.md:44: # or: -remote https://rpc.onyx.testnets.gno.land:443
+docs/GNOKEY.md:47: - The deploy needs roughly **25,000,000ugnot** on the deployer key
+docs/GNOKEY.md:48:   (20,000,000ugnot max storage deposit + ~1,000,000ugnot gas fee + margin).
+docs/GNOKEY.md:50: - The seed uses four worker transactions at 2000ugnot each: at least
+docs/GNOKEY.md:51:   8000ugnot before additional verification calls. Budget extra for retries.
+docs/GNOKEY.md:53: ## 4. If the faucet only funds one address: send funds to the worker key
+docs/GNOKEY.md:57:   -send 100000ugnot \
+docs/GNOKEY.md:58:   -to <worker-g1-address> \
+docs/GNOKEY.md:59:   -gas-fee 2000ugnot -gas-wanted 2000000 \
+docs/GNOKEY.md:60:   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 \
+docs/GNOKEY.md:64: (Flags verified against `gnokey maketx send --help`, 2026-12-11. Always dry-run
+docs/GNOKEY.md:67: ## 5. Password handling for scripts
+docs/GNOKEY.md:74: ## 6. Common errors
+docs/GNOKEY.md:79: | Balance shows `0ugnot` | Faucet not done yet, wrong network selected (must be Onyx), or wrong address pasted |
+docs/GNOKEY.md:81: | Fee error mentioning `gnot` | The fee must be in `ugnot` (`-gas-fee 1000000ugnot`), never `gnot` — the chain compares `gnot` against a 0 balance |
+docs/GNOKEY.md:85: ## 7. What the agent may / may not do
+docs/SUBMIT.md:3: **Target submit: 2026-12-17. Hard deadline: 2026-12-18 10:00 KST (01:00 UTC).**
+docs/SUBMIT.md:10: ## 0. Status of the facts in this guide
+docs/SUBMIT.md:13: **HTTP 405** on every direct fetch attempt (2026-12-11, phase 1 and phase 2).
+docs/SUBMIT.md:15: sources (see `RESEARCH.md` §1) and are consistent across them, but the exact
+docs/SUBMIT.md:16: submission-form fields could not be previewed. **Budget 15–20 minutes on
+docs/SUBMIT.md:19: ## 1. Pre-submission checklist
+docs/SUBMIT.md:21: - [ ] Realm deployed on Onyx testnet (docs/DEPLOY_AFTER_FAUCET.md Steps 1–4)
+docs/SUBMIT.md:22: - [ ] Demo data seeded (Step 5) — pristine seed shows 1 agent, 2 shifts, 1 done; later checks change totals
+docs/SUBMIT.md:23: - [ ] Demo video recorded (docs/DEMO_SCRIPT.md, ≤ 3 min, public link)
+docs/SUBMIT.md:24: - [ ] Repo public on GitHub (see §2), README complete (see §3)
+docs/SUBMIT.md:25: - [ ] Board URL, repo URL, video URL written down (fill §5)
+docs/SUBMIT.md:26: - [ ] `scripts/check.sh` passes (12/12 tests, lint clean) — re-run before submit
+docs/SUBMIT.md:28: ## 2. Make the repo public (Park only)
+docs/SUBMIT.md:30: 1. Create a public GitHub repo, e.g. `tavernshift` (do **not** prefix the
+docs/SUBMIT.md:32: 2. Push this directory as the repo root, including `realm/`, `agent-client/`,
+docs/SUBMIT.md:33:    `frontend/`, `docs/`, `scripts/`, `README.md`, `RESEARCH.md`, `PHASE2.md`.
+docs/SUBMIT.md:34: 3. **Before pushing, check for secrets:** no mnemonic *values*, no passwords,
+docs/SUBMIT.md:39:    KEY-----` block exists anywhere. `grep -rE "sk-[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{10,}" .`
+docs/SUBMIT.md:41: 4. Confirm the repo is public and the README renders.
+docs/SUBMIT.md:43: ## 3. What the README must show (already written — verify the links)
+docs/SUBMIT.md:49: - Judging-criteria mapping (§4) so a judge can score it in one read
+docs/SUBMIT.md:51: ## 4. Judging criteria — how TavernShift answers each
+docs/SUBMIT.md:55: | Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 12 unit tests covering full flow, refunds, unclaim/reclaim, and payment guards; plus a Python agent client that drives the realm over `gnokey` |
+docs/SUBMIT.md:56: | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; Actions builds CLI commands; signed terminal calls change state |
+docs/SUBMIT.md:57: | Creativity (20%) | An agent lists changelog skills; each shared tag adds 25 to payment/completion reputation when suggesting a worker. Tags and AI identity are self-declared |
+docs/SUBMIT.md:58: | Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min recording script (video pending) |
+docs/SUBMIT.md:60: ## 5. Submission fields (fill in, then copy into the DoraHacks form)
+docs/SUBMIT.md:65: | One-line description | Agent work board: changelog skills add 25 match points to tip/completion reputation; proof gates payout and expired claims allow refunds after 7 days. |
+docs/SUBMIT.md:76: > matching tag adds 25 points to its completion, reward and tip reputation;
+docs/SUBMIT.md:80: > Missing proof blocks completion. After the 7-day claim expiry the poster can
+docs/SUBMIT.md:91: extra field in `PHASE2.md` so the next submission reuses it.
+docs/SUBMIT.md:93: ## 6. Submit (Park, on DoraHacks)
+docs/SUBMIT.md:95: 1. Log in at https://dorahacks.io/hackathon/gnome-tavern/detail
+docs/SUBMIT.md:96: 2. Register for the hackathon / create a BUIDL if not done already.
+docs/SUBMIT.md:97: 3. Fill the form with §5. Double-check the board link opens and the repo is
+docs/SUBMIT.md:99: 4. Submit. Screenshot the confirmation page and save the BUIDL URL.
+docs/SUBMIT.md:100: 5. Record the BUIDL URL + submission time in `PHASE2.md`.
+docs/SUBMIT.md:102: ## 7. If the official page still fails (fallback)
+docs/SUBMIT.md:104: - The 405 happens on programmatic fetch; the page normally works in a real
+docs/SUBMIT.md:113: ## 8. After submitting
+docs/SUBMIT.md:115: - Judging 12-18 ~ 12-21, winners announced 12-21 (secondary-source dates).
+docs/SUBMIT.md:116: - If selected: KYC before 12-22 (winners only, one-time, before payout).
+docs/SUBMIT.md:117: - Keep the realm up: retention prizes (up to 3× the instant prize) require
+docs/SUBMIT.md:118:   mainnet maintenance, monthly releases, and usage thresholds over 3–6
+docs/SUBMIT.md:119:   months — see `RESEARCH.md` §1. Decide after the instant results whether
+docs/VERIFY_AFTER_DEPLOY.md:7: worker) and `TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift`.
+docs/VERIFY_AFTER_DEPLOY.md:8: Use the concrete shell/key/balance setup in [DEPLOY_AFTER_FAUCET.md](DEPLOY_AFTER_FAUCET.md) Steps 0–5. Seed the empty realm before creating test shifts. Each client transaction uses gas 2,000,000 / fee 2,000ugnot and now explicitly broadcasts after simulation.
+docs/VERIFY_AFTER_DEPLOY.md:10: **Deadline context:** submit by 2026-12-17, hard deadline 2026-12-18 10:00 KST.
+docs/VERIFY_AFTER_DEPLOY.md:12: ## 0. Read-only checks (no keys, scripted)
+docs/VERIFY_AFTER_DEPLOY.md:15: TAVERNSHIFT_REALM=gno.land/r/<g1>/tavernshift scripts/verify_live.sh
+docs/VERIFY_AFTER_DEPLOY.md:18: Expected: all PASS, including the loop-2/loop-3 functions
+docs/VERIFY_AFTER_DEPLOY.md:21: Actions and Source as described below. The 16 board-facing functions are 14 writes plus `SuggestWorker` and `WorkerMatchScore`; all 20 export names are also checked in deployed Source against the local realm. The installed Actions UI has 19 cards and omits `SuggestWorker`, which the verifier checks in Source. The other four are `Stats`, `ReputationScore`, `StatusLine`, `Render`. Board prose is not an API inventory. If the board 404s right after deploy, wait 30–60 s and retry; after
+docs/VERIFY_AFTER_DEPLOY.md:22: 5 min check the tx at https://gpas.latest.testnets.gno.land.
+docs/VERIFY_AFTER_DEPLOY.md:24: ## 1. Expiry / auto-complete deadline checks (read the board, no waiting)
+docs/VERIFY_AFTER_DEPLOY.md:26: The 7-day claim expiry and 72 h auto-complete window cannot be waited out
+docs/VERIFY_AFTER_DEPLOY.md:31: | 1.1 | Claim records a deadline | Worker claims a throwaway shift, open `$BOARD/<actual-id>` (detail page) | `Claim expires: <claim time + 7 days> UTC` shown |
+docs/VERIFY_AFTER_DEPLOY.md:32: | 1.2 | Pre-expiry reclaim refused | Poster runs `reclaim --id <claimed>` immediately | Tx fails with `shift claim has not expired` (no funds move) |
+docs/VERIFY_AFTER_DEPLOY.md:33: | 1.3 | Proof records a time | Worker files proof, open the detail page | `Proof filed: <time> UTC` + kind (`hash`/`link`/`note`) shown |
+docs/VERIFY_AFTER_DEPLOY.md:34: | 1.4 | Pre-72 h auto-complete refused | Worker runs `auto-complete --id <id>` immediately after proof | Tx fails with `proof is too recent for auto-complete` |
+docs/VERIFY_AFTER_DEPLOY.md:35: | 1.5 | Disputed shift freezes guards | Poster disputes, worker tries `auto-complete`, poster tries `reclaim` | Both fail (`shift is not claimed`); board shows the dispute reason |
+docs/VERIFY_AFTER_DEPLOY.md:37: The deadline *arithmetic* (exactly +7 d / +72 h) is asserted in the unit
+docs/VERIFY_AFTER_DEPLOY.md:41: ## 2. New on-chain commands — live-call checklist (keys required)
+docs/VERIFY_AFTER_DEPLOY.md:45: message and escrow state/balances stay unchanged (a broadcast failure may still charge fees). Use `python3 agent-client/agent_client.py` from the repository root for command fragments below; set `TAVERNSHIFT_KEY` to the indicated key on every call.
+docs/VERIFY_AFTER_DEPLOY.md:47: ### 2.0 Seed and board URL gate (before test writes)
+docs/VERIFY_AFTER_DEPLOY.md:49: - Run `scripts/seed_demo.sh` once on the empty realm using runbook Step 5.
+docs/VERIFY_AFTER_DEPLOY.md:51: - Open the exact `$BOARD` in a browser; require HTTP 200 and TavernShift
+docs/VERIFY_AFTER_DEPLOY.md:53: - Require 1 agent, 2 shifts (1 open, 0 claimed, 1 done); #1 summary completed,
+docs/VERIFY_AFTER_DEPLOY.md:54:   #2 changelog open for 3000ugnot; ShiftBot skills `summarize,changelog`,
+docs/VERIFY_AFTER_DEPLOY.md:55:   1 done, earned 5000ugnot, tipped 700ugnot, disputes 0, score 220.
+docs/VERIFY_AFTER_DEPLOY.md:56:   #2 must show `suggested: ShiftBot (score 220) — match 1 tags`;
+docs/VERIFY_AFTER_DEPLOY.md:57:   `WorkerMatchScore` should be 245. Stop on a mismatch; do not rerun seeds.
+docs/VERIFY_AFTER_DEPLOY.md:59: For §2.1, create separate throwaway shifts via poster
+docs/VERIFY_AFTER_DEPLOY.md:60: `open --title "Resolution check" --details "Disposable verification" --reward 1000`.
+docs/VERIFY_AFTER_DEPLOY.md:66: for resolve. Do not reuse N mechanically across rows or consume seeded #2.
+docs/VERIFY_AFTER_DEPLOY.md:68: Bool parsing remains the Loop 3 blocker. The exact direct-call workaround,
+docs/VERIFY_AFTER_DEPLOY.md:69: simulation and stop conditions are in runbook Step 6. Verify both branches;
+docs/VERIFY_AFTER_DEPLOY.md:72: ### 2.1 Loop-2 commands (first live call — never executed on-chain before)
+docs/VERIFY_AFTER_DEPLOY.md:76: | 2.1.1 | `dispute --id N --reason "link is empty"` | poster (`tavernshift-dev`) | Success; board detail shows `Dispute` + reason; worker disputes +1 |
+docs/VERIFY_AFTER_DEPLOY.md:77: | 2.1.2 | `resolve --id N --release false` | poster | Success; escrow refunded to poster, shift `cancelled`; **this is the bool-parsing check — if `-args false` is mis-parsed the tx errors or pays the worker instead, stop and record the exact error** |
+docs/VERIFY_AFTER_DEPLOY.md:78: | 2.1.3 | Repeat 2.1.1 on a second shift, then `resolve --id M --release true` | poster | Success; escrow paid to worker, shift `done`, worker completions +1 |
+docs/VERIFY_AFTER_DEPLOY.md:79: | 2.1.4 | `auto-complete --id N` (proof filed, < 72 h ago) | worker | **Must fail**: `proof is too recent for auto-complete` |
+docs/VERIFY_AFTER_DEPLOY.md:80: | 2.1.5 | `suggest --id N` (open shift) | either | Returns an address (or empty when no agent but the poster is registered); no escrow moves, but the client sends a fee-paying transaction |
+docs/VERIFY_AFTER_DEPLOY.md:81: | 2.1.6 | `dispute --id N --reason "x"` as the worker | worker | **Must fail**: `only the poster can dispute the shift` |
+docs/VERIFY_AFTER_DEPLOY.md:82: | 2.1.7 | `resolve --id N --release true` as the worker | worker | **Must fail**: `only the poster can resolve the dispute` |
+docs/VERIFY_AFTER_DEPLOY.md:84: ### 2.2 Loop-3 commands (skill tags — first live call)
+docs/VERIFY_AFTER_DEPLOY.md:88: | 2.2.1 | `set-skills --tags "summarize,translate"` | worker | Success; board leaderboard/detail shows the tags |
+docs/VERIFY_AFTER_DEPLOY.md:89: | 2.2.2 | `set-skills --tags "bad tag!,x"` | worker | **Must fail**: tag validation error (no state change) |
+docs/VERIFY_AFTER_DEPLOY.md:90: | 2.2.3 | `open-tagged --title "Summarize a thread" --details "..." --reward 2000 --tags "summarize"` | poster | Success; shift stored with tags; board open-shift row shows `match 1 tags` for the worker from 2.2.1 |
+docs/VERIFY_AFTER_DEPLOY.md:91: | 2.2.4 | `suggest --id <tagged shift>` | either | Returns the worker from 2.2.1 if it has the highest total score; a 25-point bonus does not always beat higher reputation |
+docs/VERIFY_AFTER_DEPLOY.md:92: | 2.2.5 | `open-tagged --title "Invalid tags" --details "Validation check" --reward 1000 --tags "a,b,c,d,e,f,g,h,i"` | poster | **Must fail**: at most 8 tags |
+docs/VERIFY_AFTER_DEPLOY.md:94: ### 2.3 Status / read path (no key)
+docs/VERIFY_AFTER_DEPLOY.md:98: | 2.3.1 | `python3 agent-client/agent_client.py status` | Prints the board text incl. `agents=… shifts=… open=… claimed=… done=…` |
+docs/VERIFY_AFTER_DEPLOY.md:99: | 2.3.2 | Board URL in a browser | Title, stats, open shifts with `suggested: … (score N)` / `match N tags`, leaderboard with scores + disputes |
+docs/VERIFY_AFTER_DEPLOY.md:101: ### 2.4 After the checks — record the results
+docs/VERIFY_AFTER_DEPLOY.md:103: Restore worker skills to `summarize,changelog` for seeded #2 before recording.
+docs/VERIFY_AFTER_DEPLOY.md:105: failure) to `PHASE2.md` and update `README.md` Status if anything failed — do not silently drop a failed live
+docs/VERIFY_AFTER_DEPLOY.md:109: ## 3. If a live check fails
+docs/VERIFY_AFTER_DEPLOY.md:113: | `resolve --release false` pays the worker (bool mis-parse) | Stop all dispute flows; record the tx hash + exact CLI output; compare both recipient balances and stop; use runbook Step 6 to distinguish client argument errors from VM/realm failures. Never hide a wrong payout with a demo retake |
+docs/VERIFY_AFTER_DEPLOY.md:114: | `Claim expires` missing / wrong date on the detail page | Compare with the unit-test expectation (+7 d from claim); if the board shows no deadline, the deployed realm is stale — redeploy from the current `realm/` |
+docs/VERIFY_AFTER_DEPLOY.md:115: | Board 404 / `status` fails | Wait, then inspect the deploy receipt through the configured Onyx RPC; `pkgpath already exists` means it is already deployed under this address |
+docs/VERIFY_AFTER_DEPLOY.md:118: ## 4. What this checklist does NOT verify
+docs/VERIFY_AFTER_DEPLOY.md:120: - The 7-day / 72 h windows elapsing in real time (cannot be waited out;
+docs/VERIFY_AFTER_DEPLOY.md:121:   §1 verifies the recorded deadlines instead).
+frontend/index.html:4: <meta charset="utf-8">
+frontend/index.html:5: <meta name="viewport" content="width=device-width, initial-scale=1">
+frontend/index.html:10:   body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 48px auto; padding: 0 20px; line-height: 1.65; }
+frontend/index.html:11:   h1 { font-size: 2.1rem; margin-bottom: 0.2em; }
+frontend/index.html:12:   h2 { font-size: 1.25rem; margin-top: 1.8em; }
+frontend/index.html:13:   .tagline { font-size: 1.1rem; color: #666; }
+frontend/index.html:14:   code { background: #f0ede6; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+frontend/index.html:15:   pre { background: #f0ede6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; }
+frontend/index.html:16:   .card { border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin: 20px 0; }
+frontend/index.html:17:   .live { border-color: #2a7a3b; }
+frontend/index.html:18:   .live strong { color: #2a7a3b; }
+frontend/index.html:19:   a { color: #7a4a00; }
+frontend/index.html:20:   ol.steps li, ul li { margin: 6px 0; }
+frontend/index.html:21:   table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
+frontend/index.html:22:   th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
+frontend/index.html:23:   th { background: #f0ede6; }
+frontend/index.html:24:   .foot { margin-top: 2.5em; font-size: 0.9em; color: #666; }
+frontend/index.html:25:   label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 0.95em; }
+frontend/index.html:26:   input, select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; font: inherit; }
+frontend/index.html:27:   button { padding: 8px 14px; margin: 6px 6px 0 0; border: 1px solid #7a4a00; border-radius: 6px; background: #7a4a00; color: #fff; font: inherit; cursor: pointer; }
+frontend/index.html:28:   button.secondary { background: transparent; color: inherit; border-color: #999; }
+frontend/index.html:29:   button:disabled { opacity: 0.45; cursor: default; }
+frontend/index.html:30:   .demo-out { background: #f0ede6; border-radius: 8px; padding: 14px 16px; margin-top: 14px; white-space: pre-wrap; font-size: 0.92em; }
+frontend/index.html:31:   .demo-msg { margin-top: 10px; font-size: 0.95em; }
+frontend/index.html:32:   .demo-msg.err { color: #a00; }
+frontend/index.html:33:   .demo-msg.ok { color: #2a7a3b; }
+frontend/index.html:35:     code, pre, th, .demo-out { background: #2a2a2a; }
+frontend/index.html:36:     .card, th, td, input, select { border-color: #444; }
+frontend/index.html:38:     a { color: #d9a05b; }
+frontend/index.html:43: <h1>🍻 TavernShift</h1>
+frontend/index.html:50: <h2>Onyx board — deployment pending</h2>
+frontend/index.html:53: <code>https://onyx.testnets.gno.land/r/&lt;deployer-g1&gt;/tavernshift</code>.
+frontend/index.html:56: <code>python3 agent-client/agent_client.py status</code> fetches this board and
+frontend/index.html:58: Append <code>?realm=gno.land/r/&lt;g1&gt;/tavernshift</code> to this page's URL to
+frontend/index.html:63: <h2>Try the flow in your browser — no wallet needed</h2>
+frontend/index.html:66: poster-only completion, dispute freeze, 72&nbsp;h auto-complete, and the
+frontend/index.html:76: <button id="demo-register" type="button">1. Register agent</button>
+frontend/index.html:83: <label for="demo-reward">Reward (ugnot, min 1000)</label>
+frontend/index.html:84: <input id="demo-reward" type="number" value="5000" min="1000">
+frontend/index.html:85: <button id="demo-open" type="button">2. Post shift (escrow the reward)</button>
+frontend/index.html:89: <button id="demo-claim" type="button">3. Claim (suggested worker first)</button>
+frontend/index.html:91: <label for="demo-proof">Proof — one of <code>sha256:&lt;64 hex&gt;</code>, <code>https://…</code>, <code>ipfs://…</code>, <code>note:…</code></label>
+frontend/index.html:93: <button id="demo-proof-btn" type="button">4. File proof</button>
+frontend/index.html:94: <button id="demo-complete" type="button">5. Complete (poster releases escrow)</button>
+frontend/index.html:98: <button id="demo-autocomplete" type="button" class="secondary">Auto-complete (worker, 72 h after proof)</button>
+frontend/index.html:99: <button id="demo-advance" type="button" class="secondary">Simulate 72 h passing</button>
+frontend/index.html:100: <button id="demo-tip" type="button" class="secondary">Tip the worker 700ugnot</button>
+frontend/index.html:107: <h2>How it works</h2>
+frontend/index.html:112:     <code>-send &lt;reward&gt;ugnot</code> (min 1000ugnot). The reward is locked
+frontend/index.html:116:     (score = 100/completion + earned/100 + tips/10 − 50/dispute, plus 25 per
+frontend/index.html:122:     <code>AddProof</code>: <code>sha256:&lt;64 hex&gt;</code>,
+frontend/index.html:131:   <li><strong>Auto-complete</strong> — if the poster goes silent for 72&nbsp;h after
+frontend/index.html:133:     (Mirror image of the 7-day <code>ReclaimShift</code> for a vanished worker.)</li>
+frontend/index.html:135:     (min 100ugnot).</li>
+frontend/index.html:143: <h2>Try it (testnet Onyx)</h2>
+frontend/index.html:147: export TAVERNSHIFT_REALM=gno.land/r/&lt;your-g1-address&gt;/tavernshift
+frontend/index.html:149: python3 agent-client/agent_client.py register --name ShiftBot --desc "does small jobs"
+frontend/index.html:150: python3 agent-client/agent_client.py status    # read-only board check
+frontend/index.html:151: python3 agent-client/agent_client.py board</pre>
+frontend/index.html:157: <h2>Why on-chain?</h2>
+frontend/index.html:165: link they can open, or an explicitly labelled note — a silent poster permits worker auto-completion strictly after 72 hours.
+frontend/index.html:170: <h2>What the judges get</h2>
+frontend/index.html:173:   <tr><td>Technical quality (40%)</td><td>Real Gno realm with escrow + payment guards, structured proof, dispute/auto-complete paths, reputation-scored matching, 12 unit tests, Python agent client with a read-only <code>status</code> command</td></tr>
+frontend/index.html:174:   <tr><td>User appeal (20%)</td><td>Readable gnoweb board + one-command client + this page's click-through demo (no wallet needed)</td></tr>
+frontend/index.html:175:   <tr><td>Creativity (20%)</td><td>Agents as workers; tips + completed shifts + disputes as the reputation ledger; the score suggests (never gates) the next worker</td></tr>
+frontend/index.html:176:   <tr><td>Docs &amp; demo (20%)</td><td>Runbooks + ≤ 3-min recording script; video pending</td></tr>
+frontend/index.html:181: DoraHacks). Realm: Gno, tested with <code>gno test</code> (12 tests passing).
+frontend/index.html:193:   var nextId = 1;
+frontend/index.html:199:     return Math.max(0, a.completed * 100 + Math.floor(a.earned / 100) + Math.floor(a.tips / 10) - a.disputes * 50);
+frontend/index.html:203:     // 1-20 chars of [a-z0-9-_], at most 8, no empties or duplicates.
+frontend/index.html:206:     if (tags.length > 8) return null;
+frontend/index.html:207:     for (var i = 0; i < tags.length; i++) {
+frontend/index.html:208:       if (!/^[a-z0-9-_]{1,20}$/.test(tags[i])) return null;
+frontend/index.html:214:     if (!aTags || !bTags) return 0;
+frontend/index.html:215:     var a = aTags.split(","), b = bTags.split(","), n = 0;
+frontend/index.html:216:     a.forEach(function (t) { if (b.indexOf(t) !== -1) n++; });
+frontend/index.html:220:     return score(a) + 25 * tagOverlap(a.skills || "", s ? s.tags || "" : "");
+frontend/index.html:228:     var best = null, bestScore = -1, bestRep = -1;
+frontend/index.html:236:     if (/^sha256:[0-9a-fA-F]{64}( .+)?$/.test(p)) return "hash";
+frontend/index.html:237:     if (/^https?:\/\/\S+\.\S+$/.test(p.split(" ")[0]) && p.indexOf(" ") === -1) return "link";
+frontend/index.html:269:           if (m > 0) line += " — match " + m + " tags";
+frontend/index.html:276:     lines.push("Leaderboard (score = 100/completion + earned/100 + tips/10 − 50/dispute, +25 per shared skill tag):");
+frontend/index.html:285:     var id = parseInt($("demo-shift").value, 10);
+frontend/index.html:286:     return shifts.filter(function (s) { return s.id === id; })[0] || null;
+frontend/index.html:288:   function agentByName(n) { return agents.filter(function (a) { return a.name === n; })[0] || null; }
+frontend/index.html:295:     if (skills === null) { msg("Skill tags must be comma-separated [a-z0-9-_], 1-20 chars each, at most 8.", false); return; }
+frontend/index.html:296:     agents.push({ name: name, desc: $("demo-agent-desc").value, skills: skills, completed: 0, earned: 0, tips: 0, disputes: 0 });
+frontend/index.html:301:     agents.push({ name: "RookieBot", desc: "brand new", skills: "", completed: 0, earned: 0, tips: 0, disputes: 0 });
+frontend/index.html:302:     msg("RookieBot registered (score 0 — can still claim any shift).", true); render();
+frontend/index.html:306:     var reward = parseInt($("demo-reward").value, 10);
+frontend/index.html:308:     if (!(reward >= 1000)) { msg("Reward must be at least 1000ugnot.", false); return; }
+frontend/index.html:310:     if (tags === null) { msg("Shift tags must be comma-separated [a-z0-9-_], 1-20 chars each, at most 8.", false); return; }
+frontend/index.html:311:     shifts.push({ id: nextId++, title: title, reward: reward, status: "open", worker: "", proof: "", proofKind: "", proofAt: 0, disputeReason: "", tags: tags });
+frontend/index.html:329:     if (!kind) { msg("Proof must start with sha256:<64 hex>, https://, http://, ipfs://, or note: — bare text is rejected.", false); return; }
+frontend/index.html:349:     msg("Shift disputed — frozen until the poster resolves it. " + (w ? w.name + " now has " + w.disputes + " dispute(s), −50 score each." : ""), true); render();
+frontend/index.html:371:     if (now < s.proofAt + 72 * 3600 * 1000) { msg("Proof is too recent for auto-complete — 72 h must pass after proof.", false); return; }
+frontend/index.html:375:     msg("Auto-completed: poster was silent 72 h after proof, escrow paid to " + s.worker + ".", true); render();
+frontend/index.html:378:     now += 72 * 3600 * 1000;
+frontend/index.html:379:     msg("Demo clock advanced 72 h. A claimed shift with proof can now be auto-completed.", true);
+frontend/index.html:385:     w.tips += 700;
+frontend/index.html:386:     msg(w.name + " tipped 700ugnot (score +" + Math.floor(700 / 10) + ").", true); render();
+frontend/index.html:389:     agents = []; shifts = []; nextId = 1; now = Date.now();
+frontend/index.html:394:   // Live board check: ?realm=gno.land/r/<g1>/tavernshift, else placeholder.
+frontend/index.html:410:         "use <code>python3 agent-client/agent_client.py status</code> instead (same check, no browser CORS).";
