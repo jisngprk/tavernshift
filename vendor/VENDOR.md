@@ -16,6 +16,32 @@ restricted networks — so a judge's first command failed. These copies let
 - Run `scripts/check.sh` (or plain `gno test ./...` inside `realm/`) to
   verify. No network is touched.
 
+## Standard library setup (v1.8.0 release binary)
+
+Vendoring supplies the six `gno.land/p/...` packages, not the toolchain's
+standard library. On this machine the release binary embeds
+`/__w/gno/gno/gnovm/stdlibs`, which does not exist. A fresh clone therefore
+failed with `package strconv is not in std` before any test ran.
+
+Point `GNOROOT` at an installed, matching Gno source tree:
+
+```sh
+export PATH="$HOME/.gno/bin:$PATH"
+export GNOROOT="$HOME/gno-src"
+cd realm
+gno test ./...
+```
+
+`scripts/check.sh` uses `$HOME/gno-src` when it exists and `GNOROOT` is
+unset. It respects an explicit `GNOROOT` and rejects a path without
+`gnovm/stdlibs`. No copy into the Gno tree or privileged `/__w` symlink is
+needed. Install the matching toolchain sources beforehand; neither the
+script nor the tests download them.
+
+Wave 2 Loop 1 ran a separate clone under `/tmp` with socket creation
+blocked by seccomp: `gno test ./...` passed. See README §Tests and
+`evidence/wave2-loop1/` for the command and output.
+
 ## Provenance
 
 Copied verbatim from the Gno source tree at `~/gno-src`

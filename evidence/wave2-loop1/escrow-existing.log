@@ -1,0 +1,19 @@
+--- GAS:  1022879
+--- GAS:  1048835
+--- GAS:  1018553
+=== RUN   TestUnclaimAndReclaim
+--- PASS: TestUnclaimAndReclaim (0.07s)
+--- GAS:  8876793
+=== RUN   TestClaimExpiry
+--- PASS: TestClaimExpiry (0.08s)
+--- GAS:  9052918
+=== RUN   TestProofGuards
+--- PASS: TestProofGuards (0.00s)
+--- GAS:  9019943
+--- GAS:  1044509
+--- GAS:  1027205
+--- GAS:  1014227
+--- GAS:  1061813
+--- GAS:  1022879
+--- GAS:  1005575
+ok      . 	9.29s

@@ -6,10 +6,8 @@
 # Runs the realm tests the way they work in a fresh clone: the repo root
 # has a gnowork.toml, and the gno.land/p/... dependencies are vendored
 # under vendor/ (see vendor/VENDOR.md), so `gno test` runs fully offline
-# with no mainnet RPC fetch. The gno v1.8.0 binary also embeds the
-# build-time stdlib path /__w/gno/gno/gnovm/stdlibs, so this script makes
-# sure that path resolves to the local source tree (symlink, created once)
-# when the tree exists; on a normally installed toolchain it is a no-op.
+# with no mainnet RPC fetch. Set GNOROOT to the installed Gno source tree
+# if the release binary's build-time stdlib path does not exist.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,16 +18,14 @@ if ! command -v gno >/dev/null; then
   exit 1
 fi
 
-# Stdlib path workaround (see header). Needs permission to create /__w.
-# Only needed on machines whose gno binary was built with /__w baked in.
-if [ ! -e /__w/gno/gno/gnovm/stdlibs ] && [ -d "$HOME/gno-src" ]; then
-  if mkdir -p /__w/gno 2>/dev/null; then
-    ln -sfn "$HOME/gno-src" /__w/gno/gno
-    echo "created /__w/gno/gno -> $HOME/gno-src"
-  else
-    echo "WARN: /__w/gno/gno/gnovm/stdlibs is missing and /__w is not writable." >&2
-    echo "If gno test fails on stdlib paths, run as root: mkdir -p /__w/gno && ln -s $HOME/gno-src /__w/gno/gno" >&2
-  fi
+# Respect an explicit GNOROOT. The release binary can embed a CI path;
+# use the local installation without writing privileged /__w symlinks.
+if [ -z "${GNOROOT:-}" ] && [ -d "$HOME/gno-src/gnovm/stdlibs" ]; then
+  export GNOROOT="$HOME/gno-src"
+fi
+if [ -n "${GNOROOT:-}" ] && [ ! -d "$GNOROOT/gnovm/stdlibs" ]; then
+  echo "ERROR: GNOROOT must point to a Gno source tree containing gnovm/stdlibs." >&2
+  exit 1
 fi
 
 echo "== gno fmt (must be clean) =="

@@ -1,0 +1,34 @@
+Test declarations: 12
+TestFullShiftFlow
+TestCancelRefundsPoster
+TestTipAndGuards
+TestUnclaimAndReclaim
+TestClaimExpiry
+TestProofGuards
+TestRegistrationGuards
+TestRenderAndStats
+TestProofFormat
+TestDisputeAndAutoComplete
+TestSuggestWorker
+TestSkillTags
+verify_live.sh board function checks: 16
+RegisterAgent
+OpenShift
+ClaimShift
+AddProof
+CompleteShift
+CancelShift
+UnclaimShift
+ReclaimShift
+DisputeShift
+ResolveDispute
+AutoCompleteShift
+TipAgent
+SetAgentSkills
+OpenShiftWithTags
+SuggestWorker
+WorkerMatchScore
+All 16 checked names have realm function declarations.
+README and DEPLOY: 12 tests; VERIFY_AFTER_DEPLOY: no numeric test/function count claim.
+Historical test counts in DEPLOY and PHASE2 describe earlier runs; preserved.
+Measured check.log PASS lines: 12

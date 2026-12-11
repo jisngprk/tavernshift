@@ -1,0 +1,58 @@
+PASS fixture: actual local Content/Actions/Source accepted
+board: https://onyx.testnets.gno.land/r/dev/tavernshift
+PASS  board fetches (HTTP 200)
+PASS  title 'TavernShift' present
+PASS  Board section present
+PASS  Agent leaderboard section present
+PASS  How to use section present
+PASS  Recently completed section present
+PASS  board function RegisterAgent listed on Actions
+PASS  board function OpenShift listed on Actions
+PASS  board function ClaimShift listed on Actions
+PASS  board function AddProof listed on Actions
+PASS  board function CompleteShift listed on Actions
+PASS  board function CancelShift listed on Actions
+PASS  board function UnclaimShift listed on Actions
+PASS  board function ReclaimShift listed on Actions
+PASS  board function DisputeShift listed on Actions
+PASS  board function ResolveDispute listed on Actions
+PASS  board function AutoCompleteShift listed on Actions
+PASS  board function TipAgent listed on Actions
+PASS  board function SetAgentSkills listed on Actions
+PASS  board function OpenShiftWithTags listed on Actions
+PASS  board function SuggestWorker present in Source
+PASS  board function WorkerMatchScore listed on Actions
+PASS  reputation formula shown
+PASS  skill-tag wording shown on board
+PASS  export RegisterAgent present in Source
+PASS  export SetAgentSkills present in Source
+PASS  export OpenShift present in Source
+PASS  export OpenShiftWithTags present in Source
+PASS  export ClaimShift present in Source
+PASS  export AddProof present in Source
+PASS  export CompleteShift present in Source
+PASS  export CancelShift present in Source
+PASS  export UnclaimShift present in Source
+PASS  export ReclaimShift present in Source
+PASS  export DisputeShift present in Source
+PASS  export ResolveDispute present in Source
+PASS  export AutoCompleteShift present in Source
+PASS  export TipAgent present in Source
+PASS  export Stats present in Source
+PASS  export ReputationScore present in Source
+PASS  export WorkerMatchScore present in Source
+PASS  export SuggestWorker present in Source
+PASS  export StatusLine present in Source
+PASS  export Render present in Source
+
+== agent-client read-only status ==
+PASS  client status fetch
+PASS  status line parses (agents=...)
+
+== summary: 46 passed, 0 failed ==
+Live board looks good. Next: docs/VERIFY_AFTER_DEPLOY.md §2 (live write checks).
+
+PASS fixture: missing ResolveDispute card rejected
+board: https://onyx.testnets.gno.land/r/dev/tavernshift
+board counts missing or unrecognized; inspect Content before continuing
+PASS missing board counts fail client status

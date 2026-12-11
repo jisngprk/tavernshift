@@ -497,3 +497,83 @@ claim할 수 없기 때문이다.
 | 6 | GitHub `jisngprk/tavernshift` repo 생성 + 푸시 인증 제공 (§8.3) — **로컬 커밋은 3개로 늘어남, 푸시는 여전히 미실행 (금지)** | 12/17까지 |
 | 7 | 데모 영상 녹화 (`docs/DEMO_SCRIPT.md`, ~2:30, shot 0b 스킬 매치 멘트 포함) | 12/17까지 |
 | 8 | DoraHacks 제출 | **12/17 목표, 마감 12/18 10:00 KST** |
+
+## Wave 2 — Loop 1 (2026-12-11): reproduction and regression checks
+
+Escrow reproduction result: no fix needed in `realm/tavernshift.gno`.
+The existing claimed-cancel rejection, worker unclaim, and expired-claim
+refund tests passed once the toolchain could find its standard library.
+`TestClaimExpiry` now also rejects 1 ns before and exactly at expiry,
+checks unchanged balances on rejection, and refunds 6000ugnot 1 ns after.
+The fixed VM clock requires moving the stored deadline; seven-day deadline
+arithmetic is asserted separately in the same test.
+
+A separate clone at `/tmp/tavernshift-wave2-loop1` reproduced the missing
+`/__w/gno/gno/gnovm/stdlibs` error (14 build errors, no tests executed).
+The check script now uses `GNOROOT=$HOME/gno-src` when available and
+respects an explicit GNOROOT, replacing the privileged symlink workaround.
+Vendor guidance and README document this prerequisite; DEPLOY no longer
+claims the repo must be copied into the Gno source tree.
+
+After copying the uncommitted boundary test and check script into that
+clone, `GNOROOT="$HOME/gno-src"` plus the evidence seccomp helper running
+`gno test ./...` passed with socket creation denied: `ok . 10.13s`.
+`scripts/check.sh` exited 0: fmt clean, lint clean, 12/12 tests, Python
+client syntax, `ALL CHECKS PASSED`. The count audit found 16 function names
+in `verify_live.sh`, all declared in the realm. No numeric correction was
+needed; the new assertions stay inside the existing 12-test suite.
+
+Commands, complete outputs, and the offline guard are in
+[evidence/wave2-loop1/README.md](evidence/wave2-loop1/README.md).
+No commit was made. PLAN-RERUN.md was not changed. All Park steps remain
+untouched; these results do not claim a deployment or live-chain test.
+
+## Wave 2 — Loop 2 (2026-12-11): deployment runbook and verification
+
+Status: deployment ready — awaiting faucet. This record is append-only;
+earlier loop history remains unchanged. PLAN-RERUN.md was not edited.
+
+Rewrote DEPLOY_AFTER_FAUCET as an executable Park handoff: key/address setup,
+Onyx RPC/chain/realm, exact fee/deposit/balance requirements, simulation's
+module-path edit, receipt checks, empty-board gate, fixed-ID seed ordering,
+partial-failure recovery, and recording/publication handoff. The Loop 3
+`resolve --release true/false` blocker remains unverified on-chain. The
+runbook gives direct lowercase `-args` calls with simulate-only then broadcast;
+this bypasses client construction, not a VM parser failure. A VM rejection
+must stop the flow. `maketx run` is not a fallback because IsUserCall rejects it.
+
+Measured inventory: 16 board-facing functions (14 writes + 2 matching reads),
+20 total exports, but 19 cards in the installed gnoweb Actions UI:
+SuggestWorker is omitted. verify_live now checks Actions plus the actual
+Source file, including all 20 export declarations. Fixture testing also found
+that client status never produced its required `agents=…` summary; it now
+parses the full rendered counts and rejects missing counts. Explicit
+`-broadcast -simulate test` flags were added for clarity; omitted flags were
+not a proven defect because inspected Gno defaults already enable both.
+
+Seed audit used a command stub, not keys: eight calls, correct poster/worker
+roles, #1 completed and #2 open/tagged. Documented pre-seed funds are
+16700ugnot poster and 8000ugnot worker after deployment. Pristine expected
+worker totals are 5000 earned, 700 tipped, reputation 220, matching score 245.
+VERIFY_AFTER_DEPLOY now includes seed/board URL gates, disposable test-shift
+setup and restoring demo skills. DEMO_SCRIPT follows current Actions controls,
+local gnodev startup/HTTP checks, and seeded #2 without creating a duplicate.
+frontend/index.html exists; demo footage is labeled simulator (not a real
+on-chain call). Writing review removed generic claims and kept proof-format
+limits explicit: hash, link or note is accepted; content is not verified.
+
+Validation: scripts/check.sh exit 0, fmt/lint clean, 12/12 tests and Python
+syntax pass. Fresh local clone plus uncommitted tracked diff passed
+`gno test ./...` with socket creation denied (`ok . 16.87s`). Local gnodev
+Content/Actions/Source each returned HTTP 200 using an isolated temporary home.
+The initial bind failed under sandbox restrictions; approved localhost-only
+execution succeeded and its process/state/logs were removed. The verifier
+passed 46 fixture checks on captured local HTML, rejected a missing resolution
+card, and client status rejected missing counts. Shell syntax and diff checks
+passed. Full commands, outputs and limitations are in
+[evidence/wave2-loop2/README.md](evidence/wave2-loop2/README.md).
+
+Loop 1 + Loop 2 are included in one local commit with “Wave 2 재검토” in its
+message. No push, public submission, account creation, payment, faucet,
+gnokey command or Onyx deployment was performed. Park's real-call results,
+funded addresses, deployed board URL and video remain pending.

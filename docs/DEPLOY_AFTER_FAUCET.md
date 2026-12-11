@@ -1,126 +1,183 @@
-# TavernShift — after the faucet: deploy, verify, seed (step by step)
+# TavernShift — after-faucet runbook
 
-This is the runbook for the moment the faucet is done. Every step lists what
-to run, what success looks like, and what to do if it fails. Steps 1–3 are
-Park only (keys, faucet, approval). Steps 4–6 can be handed to the agent once
-Park gives the go-ahead and the key names.
+Status: deployment ready — awaiting faucet. No Onyx deployment or real-call
+verification is claimed. Park performs all key, faucet, deployment and seed
+transactions below. Read-only checks can be handed off with the realm path.
+Target submission: 2026-12-17; recorded hard deadline: 2026-12-18 10:00 KST.
 
-**Preconditions (done in phase 1–2):** toolchain v1.8.0 installed, realm code
-+ 12 tests passing (`scripts/check.sh`), deploy script + seed script ready.
-**Deadline:** submit by **2026-12-17**; hard deadline **2026-12-18 10:00 KST**.
+## 0. Set up one shell (Park, about 5 minutes)
 
-## Step 0 — Before you start (Park, ~2 min)
-
-- [ ] `gnokey list` shows `tavernshift-dev` and `tavernshift-worker`
-      (if not: `docs/GNOKEY.md` §1–2)
-- [ ] Both addresses funded from https://faucet.gno.land (Onyx, hCaptcha)
-- [ ] Note the two g1 addresses:
-  - Deployer/poster: `g1...` → `TAVERNSHIFT_ADDRESS`
-  - Worker: `g1...` → `TAVERNSHIFT_WORKER`
-
-## Step 1 — Verify balances (~1 min)
-
-```sh
-export PATH="$HOME/.gno/bin:$PATH"
-gnokey query bank/balances/<deployer-g1> -remote https://rpc.onyx.testnets.gno.land:443
-gnokey query bank/balances/<worker-g1>   -remote https://rpc.onyx.testnets.gno.land:443
-```
-
-✅ Success: deployer shows ≥ 25,000,000ugnot; worker shows a non-zero balance.
-❌ `0ugnot` → faucet step missed or wrong network/address — redo the faucet
-for that address (docs/GNOKEY.md §3–4).
-
-## Step 2 — Dry-run the deploy (~2 min)
+Start at the repository root. Prerequisites: Bash, Python 3, curl, Gno v1.8.0
+binaries in `~/.gno/bin`, matching Gno source at `~/gno-src` (or set GNOROOT
+to its actual location), and both funded keys from [GNOKEY.md](GNOKEY.md).
+Do not create replacement keys just because the wrong home directory is active.
 
 ```sh
 cd ~/workspace/hackathons/gnome-tavern
-TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --simulate
+export PATH="$HOME/.gno/bin:$PATH"
+export GNOROOT="$HOME/gno-src"
+export TAVERNSHIFT_KEY=tavernshift-dev
+export TAVERNSHIFT_WORKER_KEY=tavernshift-worker
+export RPC=https://rpc.onyx.testnets.gno.land:443
+export CHAIN=onyx-1
+gnokey list
+read -r -p 'Poster g1 address from the key list: ' TAVERNSHIFT_ADDRESS
+read -r -p 'Worker g1 address from the key list: ' TAVERNSHIFT_WORKER
+export TAVERNSHIFT_ADDRESS TAVERNSHIFT_WORKER
+export TAVERNSHIFT_REALM="gno.land/r/$TAVERNSHIFT_ADDRESS/tavernshift"
+export BOARD="https://onyx.testnets.gno.land/r/$TAVERNSHIFT_ADDRESS/tavernshift"
+printf 'Realm: %s\nBoard: %s\n' "$TAVERNSHIFT_REALM" "$BOARD"
+scripts/check.sh
 ```
 
-✅ Success: key found, balance OK, `gno test` 12/12, `gno lint` clean, and the
-simulation completes with no broadcast. Nothing is spent.
-❌ Test failure → run `scripts/check.sh` and fix before proceeding; do not
-broadcast a failing build.
+The addresses are intentionally entered from Park's key list: no funded
+addresses have been supplied, so this runbook does not invent them. Match
+each address to its key name and require two distinct addresses. Stop on a
+missing binary, missing key, or failing check. For stdlib errors, check that
+`$GNOROOT/gnovm/stdlibs` exists; keep `gnowork.toml` and `vendor/` in the repo.
+No source-tree copy or privileged `/__w` symlink is needed. Expected: 12 tests,
+clean fmt/lint, Python syntax pass, `ALL CHECKS PASSED`.
 
-## Step 3 — Deploy for real (~2 min)
+## 1. Confirm balances (Park, about 1 minute)
 
 ```sh
-TAVERNSHIFT_ADDRESS=<deployer-g1> scripts/deploy.sh --broadcast
+gnokey query "bank/balances/$TAVERNSHIFT_ADDRESS" -remote "$RPC"
+gnokey query "bank/balances/$TAVERNSHIFT_WORKER" -remote "$RPC"
 ```
 
-Type the `tavernshift-dev` key password when prompted. The script:
-1. re-runs the checks, 2. submits `maketx addpkg` with
-   `-gas-wanted 100000000 -gas-fee 1000000ugnot -max-deposit 20000000ugnot`,
-   3. prints the board URL.
+Require poster ≥25,000,000ugnot for the deploy script's safety threshold and
+worker ≥8,000ugnot for four seed calls. After deployment, re-query: the
+poster needs ≥16,700ugnot for four seed fees plus 8,700ugnot rewards/tip.
+Each client call uses gas-wanted 2,000,000 and gas-fee 2,000ugnot; budget
+additional fees/rewards for verification and recording. Zero, unparseable,
+or insufficient balances mean stop and have Park fund the correct Onyx
+address. An RPC error is not proof of an empty balance; retry the query.
 
-✅ Success: the script prints
-`Board: https://onyx.testnets.gno.land/r/<deployer-g1>/tavernshift`.
-❌ Rejected → look the tx up at https://gpas.latest.testnets.gno.land, then
-check the troubleshooting table in §7 below.
-
-## Step 4 — Verify the deployment (~2 min)
-
-Open https://onyx.testnets.gno.land/r/<deployer-g1>/tavernshift and check:
-
-- [ ] Page loads, title "🍻 TavernShift — AI Agent Shift Board"
-- [ ] Board shows `Agents: 0, Shifts: 0 (0 open, 0 done)`
-- [ ] Sections visible: Open shifts, Recently completed, How to use,
-      Agent leaderboard
-- [ ] `$help` / Actions tab lists `RegisterAgent`, `OpenShift`,
-      `OpenShiftWithTags`, `SetAgentSkills`, `ClaimShift`,
-      `AddProof`, `CompleteShift`, `CancelShift`, `UnclaimShift`, `TipAgent`,
-      `Stats`, `SuggestWorker`, `WorkerMatchScore`
-
-(Locally this exact Render was already verified end-to-end with `gnodev` on
-2026-12-11 — see PHASE2.md. This step re-confirms it on the real testnet.)
-
-## Step 5 — Seed demo data (~3 min)
+## 2. Simulate deployment (Park, about 2 minutes)
 
 ```sh
-TAVERNSHIFT_REALM=gno.land/r/<deployer-g1>/tavernshift \
-TAVERNSHIFT_WORKER=<worker-g1> \
+scripts/deploy.sh --simulate
+```
+
+This runs checks and addpkg simulation only: gas-wanted 100,000,000,
+gas-fee 1,000,000ugnot, max-deposit 20,000,000ugnot, chain `onyx-1`.
+It also **edits `realm/gnomod.toml`** from the dev namespace to the poster's
+realm path even in simulation. Inspect that diff; ensure it matches the
+key/address above. Do not set `TAVERNSHIFT_SKIP_TESTS=1`. Success requires
+`Simulation OK` and no failed transaction result. A balance-parser warning
+is not approval to continue: resolve it with Step 1 first.
+
+For gas failure, stop, review the reported estimate, change the script's
+explicit gas limit if necessary, and re-simulate before broadcasting.
+For an unexpected module path, inspect the file and intended namespace;
+do not overwrite an existing deployment path blindly.
+
+## 3. Broadcast deployment (Park, about 2 minutes)
+
+```sh
+scripts/deploy.sh --broadcast
+```
+
+Enter the poster key password privately. Save the transaction hash and
+successful execution result, then verify Step 4; a printed URL alone does
+not prove deployment. If rejected or timed out, inspect the transaction
+receipt via the configured Onyx RPC before retrying. For `pkgpath already
+exists`, inspect the existing source and board; do not redeploy blindly.
+A new namespace/key requires a new Park decision and a repeat of Steps 0–2.
+
+## 4. Check the empty board (read-only, about 2 minutes)
+
+```sh
+curl --fail --show-error --silent -o /tmp/tavernshift-board.html \
+  -w 'HTTP %{http_code}\n' "$BOARD"
+scripts/verify_live.sh
+```
+
+Require HTTP 200, TavernShift title, Board, Open shifts, Recently completed,
+How to use, and Agent leaderboard. For a new realm expect `Agents: 0` and
+`Shifts: 0 (0 open, 0 claimed, 0 done)`. Open `$BOARD` in a browser and
+click **Actions** (`$help` suffix); the script checks the 16 board-facing
+functions across Actions/Source and all 20 export names in deployed Source.
+The installed local Actions UI renders 19 cards, omitting `SuggestWorker`;
+its absence from Actions alone is not a missing realm function.
+Actions supplies commands; viewing it does not execute a transaction.
+
+On 404, wait 30–60 seconds and retry. After five minutes, inspect the deploy
+receipt and exact namespace. On missing functions, compare deployed Source
+with `realm/tavernshift.gno`; do not seed a stale realm. Unexpected existing
+agents/shifts mean the fixed-ID seed is unsafe: stop and inspect history.
+
+## 5. Seed once, before throwaway verification calls (Park, about 3 minutes)
+
+```sh
 scripts/seed_demo.sh
+scripts/verify_live.sh
+python3 agent-client/agent_client.py status
 ```
 
-This registers the worker, opens shift #1 (5000ugnot), claims it, records
-proof, completes it (escrow released), tips 700ugnot, and leaves shift #2 open
-(tagged `changelog`, worker skills `summarize,changelog`) so the board is alive
-for the demo video and shows the skill-match suggestion.
+The script broadcasts eight calls with the keys from Step 0. On an empty
+realm, #1 is a 5,000ugnot summary job completed with `note:demo summary posted`;
+#2 is a 3,000ugnot open changelog job. The worker has skills
+`summarize,changelog`. Expected board: `Agents: 1`, `Shifts: 2 (1 open,
+0 claimed, 1 done)`; ShiftBot has 1 done, 5,000ugnot earned, 700ugnot tipped,
+0 disputes, reputation 220. Shift #2 shows `tags: changelog`,
+`suggested: ShiftBot (score 220) — match 1 tags` (matching score 245).
+Render reads these same stored agents/shifts; no frontend sync is needed.
 
-✅ Success: board shows `Agents: 1, Shifts: 2 (1 open, 1 done)`; ShiftBot has
-1 completed shift, 5000ugnot earned, 700ugnot tipped; shift #2 is open,
-tagged `changelog`, with `suggested: ShiftBot (score …) — match 1 tags`.
-Then run the read-only check: `TAVERNSHIFT_REALM=… scripts/verify_live.sh`
-(all PASS), and the live-call checklist in `docs/VERIFY_AFTER_DEPLOY.md`
-(§2: dispute `resolve --release true/false` bool parsing, skill-tag
-suggestion, pre-expiry reclaim refusal).
-❌ `poster cannot claim own shift` → the two key names got mixed up: the
-worker steps must run under `tavernshift-worker`, the poster steps under
-`tavernshift-dev`. Check `TAVERNSHIFT_WORKER_KEY` / `TAVERNSHIFT_KEY`.
+The script is **not idempotent** and assumes IDs 1 and 2. On any failure,
+stop: inspect receipts and board state, then resume only the remaining
+individual commands from the script using the correct IDs/keys. Do not
+rerun the whole script: duplicate registration fails and new jobs change
+IDs. If the script prints transaction JSON but no receipt, inspect the CLI mode
+and version before retrying. The client explicitly uses `-broadcast -simulate test`;
+the inspected source already defaults to these values. A poster claiming its own
+shift means the keys were mixed up. A failed fee/gas check must be resolved
+by simulation before another broadcast.
 
-## Step 6 — Record the URLs (1 min)
+## 6. Real-call gate, including the bool blocker (Park)
 
-Fill these into `README.md`, `PHASE2.md`, and the DoraHacks submission:
+Follow [VERIFY_AFTER_DEPLOY.md](VERIFY_AFTER_DEPLOY.md) §2, after recording
+the pristine seed checks. Use separate 1,000ugnot test shifts and record
+actual IDs. Loop 3 left `resolve --release true/false` bool parsing as an
+**unverified deployment blocker**, not a measured successful call.
 
-- Board: `https://onyx.testnets.gno.land/r/<deployer-g1>/tavernshift`
-- Source: the public repo URL (see `docs/SUBMIT.md`)
-- Demo video link (see `docs/DEMO_SCRIPT.md`)
+Exact CLI bypass for that check: call `ResolveDispute` directly with lowercase
+bool text, one `-args` per parameter, no `cur` argument and no embedded quotes.
+The poster must already have disputed this claimed, proof-bearing test shift:
 
-## Step 7 — Troubleshooting
+```sh
+read -r -p 'Disputed test shift ID: ' SHIFT_ID
+RELEASE=false  # refund; use true on a DIFFERENT disputed test shift to pay
+# Simulate first; no broadcast with -simulate only.
+gnokey maketx call -pkgpath "$TAVERNSHIFT_REALM" -func ResolveDispute \
+  -args "$SHIFT_ID" -args "$RELEASE" -gas-wanted 2000000 -gas-fee 2000ugnot \
+  -chainid "$CHAIN" -remote "$RPC" -broadcast -simulate only "$TAVERNSHIFT_KEY"
+# Only after successful simulation and checking the intended branch:
+gnokey maketx call -pkgpath "$TAVERNSHIFT_REALM" -func ResolveDispute \
+  -args "$SHIFT_ID" -args "$RELEASE" -gas-wanted 2000000 -gas-fee 2000ugnot \
+  -chainid "$CHAIN" -remote "$RPC" -broadcast -simulate test "$TAVERNSHIFT_KEY"
+```
 
-| Symptom | Fix |
-|---|---|
-| Simulation says `insufficient funds` | Balance too low — faucet again (Step 1) |
-| `gas` / out-of-gas error | Re-run `--simulate` and use the suggested gas + margin; the script's 100,000,000 gas-wanted is deliberately generous |
-| Fee error mentioning `gnot` | Fee must be `ugnot`, never `gnot` |
-| `pkgpath already exists` | The realm is already deployed under this address — check the board URL instead of redeploying; to redeploy, use a new key/address |
-| Board page 404s right after deploy | Wait 30–60s and reload; if still 404 after 5 min, check the tx on https://gpas.latest.testnets.gno.land |
-| `gnokey list` empty | Wrong `$HOME`/config dir — keys live in `~/.config/gno`; make sure you are on the same machine/user that created them |
-| `gno test` fails with TLS / stdlib path errors | Run `scripts/check.sh` — it copies files into the local Gno source tree and fixes the `/__w/gno/gno` stdlib symlink (see README.md §Tests) |
-| DoraHacks page returns HTTP 405 | Known since 2026-12-11 (also reported by other participants). The page is JS-gated; open it in a real browser instead of curl/fetch. If it still fails, use the submission fallback in `docs/SUBMIT.md` §4 |
+This bypasses client argument construction, not the VM parser. The local
+source's `convertArgToGno` accepts literal `true`/`false`; Onyx acceptance
+is still unverified. If the VM itself rejects bools, there is no demonstrated
+safe operational bypass: stop, record the error, and fix/test the call path
+before any redeploy. Do **not** use `maketx run` as a workaround: TavernShift's
+`IsUserCall` guard rejects script callers. If false pays the worker, stop
+all dispute flows and retain receipts/balances; never describe that as a pass.
 
-## Step 8 — What happens next
+## 7. Record and hand off (about 5 minutes, then video)
 
-After Step 6: record the demo video (`docs/DEMO_SCRIPT.md`, ≤ 3 min), make
-the repo public, and submit on DoraHacks (`docs/SUBMIT.md`) — target
-**2026-12-17**, hard deadline **2026-12-18 10:00 KST**.
+Append results and exact board/transaction URLs to PHASE2.md; update README
+status only after the checks pass. Record seed results before test calls
+change totals. Missing receipts or a failed bool check remain visible blockers.
+Then use [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for a roughly 2:30 recording.
+If gnoweb is unavailable, capture terminal receipts and label the missing
+board check; if still undeployed, use the local/simulator recording with
+that label, not an Onyx claim.
+
+Park owns public-repo creation, authenticated push, video upload and submission
+via [SUBMIT.md](SUBMIT.md). Record actual public source/video URLs only after
+they exist and open without authentication. If upload/submission fails, keep
+the local recording and follow that document's fallback; do not claim submitted.
+None of these publication steps is authorized by this documentation update.

@@ -1,0 +1,6 @@
+Local gnodev only; no Onyx calls.
+Board HTTP 200
+Actions HTTP 200
+Source HTTP 200, all 20 export names present.
+SuggestWorker has no Actions card in this installed UI.
+Actions exports (19): AddProof, AutoCompleteShift, CancelShift, ClaimShift, CompleteShift, DisputeShift, OpenShift, OpenShiftWithTags, ReclaimShift, RegisterAgent, Render, ReputationScore, ResolveDispute, SetAgentSkills, Stats, StatusLine, TipAgent, UnclaimShift, WorkerMatchScore

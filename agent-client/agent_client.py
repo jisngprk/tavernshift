@@ -65,6 +65,7 @@ def run_gnokey(args: list[str]) -> None:
 
 def call(func: str, send: str | None, extra: list[str]) -> None:
     args = ["maketx", "call", "-pkgpath", realm_path(), "-func", func,
+            "-broadcast", "-simulate", "test",
             "-gas-fee", "2000ugnot", "-gas-wanted", "2000000",
             "-chainid", CHAIN, "-remote", RPC]
     if send:
@@ -99,7 +100,16 @@ def status() -> None:
     text = re.sub(r"<[^>]+>", "\n", text)
     lines = [html.unescape(ln).strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln]
-    print("\n".join(lines[:60]))
+    # Parse the full rendered board: navigation can exceed the old 60-line limit.
+    board_text = " ".join(lines)
+    agents = re.search(r"Agents:\s*(\d+)", board_text)
+    shifts = re.search(r"Shifts:\s*(\d+)\s*\((\d+) open,\s*(\d+) claimed,\s*(\d+) done\)", board_text)
+    if not agents or not shifts:
+        print("board counts missing or unrecognized; inspect Content before continuing")
+        sys.exit(1)
+    total, opened, claimed, done = shifts.groups()
+    print(f"agents={agents.group(1)} shifts={total} open={opened} claimed={claimed} done={done}")
+    print("\n".join(lines))
 
 
 def main() -> None:

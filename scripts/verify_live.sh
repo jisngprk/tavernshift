@@ -19,7 +19,7 @@ if [ -z "$REALM" ]; then
   exit 1
 fi
 BOARD="https://onyx.testnets.gno.land/r/${REALM#gno.land/r/}"
-TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
+TMP="$(mktemp)"; trap 'rm -f "$TMP" "$TMP.status" "$TMP.actions" "$TMP.source"' EXIT
 
 PASS=0; FAIL=0
 check() { # check <label> <0=ok|1=bad>
@@ -39,14 +39,49 @@ grep -q "Board" "$TMP"; check "Board section present" $?
 grep -q "Agent leaderboard" "$TMP"; check "Agent leaderboard section present" $?
 grep -q "How to use" "$TMP"; check "How to use section present" $?
 grep -q "Recently completed" "$TMP"; check "Recently completed section present" $?
-# New loop-2/loop-3 functions must be visible on the board / Actions tab.
+if ! curl -fsSL --max-time 30 "$BOARD\$help" -o "$TMP.actions"; then
+  echo "FAIL  Actions fetch ($BOARD\$help)"
+  exit 1
+fi
+if ! curl -fsSL --max-time 30 "$BOARD\$source&file=tavernshift.gno" -o "$TMP.source"; then
+  echo "FAIL  Source fetch"
+  exit 1
+fi
+# Strip syntax-highlighting tags so comments cannot substitute for declarations.
+python3 - "$TMP.source" <<'PY_SOURCE'
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+class Text(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+    def handle_data(self, data):
+        self.parts.append(data)
+p = Path(sys.argv[1])
+parser = Text()
+parser.feed(p.read_text())
+p.write_text("".join(parser.parts))
+PY_SOURCE
+# 16 board-facing functions = 14 writes + 2 matching reads.
+# The other 4 exports are read/render helpers checked in Source below.
 for fn in RegisterAgent OpenShift ClaimShift AddProof CompleteShift CancelShift \
          UnclaimShift ReclaimShift DisputeShift ResolveDispute AutoCompleteShift \
          TipAgent SetAgentSkills OpenShiftWithTags SuggestWorker WorkerMatchScore; do
-  grep -q "$fn" "$TMP"; check "function $fn listed on board" $?
+  if [ "$fn" = SuggestWorker ]; then
+    # Installed gnoweb omits this card; verify its deployed source instead.
+    grep -Eq "func[[:space:]]+$fn\(" "$TMP.source"; check "board function $fn present in Source" $?
+  else
+    grep -q "id=\"func-$fn\"" "$TMP.actions"; check "board function $fn listed on Actions" $?
+  fi
 done
 grep -q "Score = 100/completion" "$TMP"; check "reputation formula shown" $?
 grep -qi "skill" "$TMP"; check "skill-tag wording shown on board" $?
+
+# Source covers every export; board prose and Actions are incomplete inventories.
+for fn in $(sed -n 's/^func \([A-Z][A-Za-z0-9_]*\)(.*/\1/p' "$ROOT/realm/tavernshift.gno"); do
+  grep -Eq "func[[:space:]]+$fn\(" "$TMP.source"; check "export $fn present in Source" $?
+done
 
 echo ""
 echo "== agent-client read-only status =="

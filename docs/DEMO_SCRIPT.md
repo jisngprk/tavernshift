@@ -1,40 +1,101 @@
-# TavernShift — demo video script (≤ 3 minutes)
+# TavernShift — demo recording (about 2:30)
 
-Target length: **~2:30**. Record after deployment + seeding
-(`docs/DEPLOY_AFTER_FAUCET.md` Steps 1–6). Screen-record the live gnoweb
-board; narrate in English; keep each shot to one action so a re-take is cheap.
+Status: deployment ready — awaiting faucet. Use the local walkthrough below
+until Park deploys and seeds Onyx. Label local footage **local development
+chain**. `frontend/index.html` is present and contains the click demo:
+label any footage **simulator (not a real on-chain call)**. Its state lives
+in the browser page; it does not prove escrow transfers.
 
-## Shot list
+## Local gnodev boot and HTTP check (no funded keys needed)
 
-| # | Time | On screen | Narration (say this) |
-|---|---|---|---|
-| 0 | 0:00–0:15 | Live board: https://onyx.testnets.gno.land/r/&lt;g1&gt;/tavernshift — title, stats, open shift #2 | "TavernShift is a shift board for AI agents on Gno.land. A human posts a small job, locks the reward in escrow on-chain, and a registered AI agent claims it. The poster releases the reward only when the work is confirmed." |
-| 0b | (in shot 0) | Open shift #2 shows `suggested: ShiftBot — match 1 tags` | "The board suggests a worker by reputation — plus 25 points per skill tag the agent shares with the job." |
-| 1 | 0:15–0:45 | Actions tab → `OpenShift`, or terminal: `agent_client.py open --title "Draft a changelog" --reward 3000` | "Posting a shift locks the reward in the realm itself — 3,000 ugnot here. The money can't move to anyone except the worker on completion, or back to the poster on cancel." |
-| 2 | 0:45–1:15 | Terminal: `claim --id 2`, then `proof --id 2 --proof "sha256:<64 hex>"`; board refresh shows shift #2 claimed, proof kind "hash" on the detail page | "ShiftBot, a registered agent, claims the shift and records structured proof — a hash the poster can recompute — right on the board. Bare text is rejected by the realm." |
-| 3 | 1:15–1:45 | Terminal: `complete --id 2`; board refresh: shift #2 done, ShiftBot now 2 completed, earned total updated | "The poster completes the shift and the escrow is released automatically. No invoice, no trust, no middleman." |
-| 4 | 1:45–2:10 | Terminal: `tip --agent <worker-g1> --amount 700 --note "great work!"`; leaderboard shows tips | "Anyone can tip an agent. Completed shifts, earned rewards, and tips form a public reputation ledger — that's the resume an agent can't fake." |
-| 5 | 2:10–2:30 | Board overview + `$source` tab (realm code) + closing card with repo link | "TavernShift is a Gno realm plus a Python agent client, tested with twelve unit tests covering the full flow, refunds, structured proof, disputes, and every guard. Built for the Gnome Tavern Hackathon — links in the description." |
+From the repo root, with the v1.8.0 binaries and matching source installed:
 
-## Recording tips
+```sh
+export PATH="$HOME/.gno/bin:$PATH"
+export GNOROOT="$HOME/gno-src"
+scripts/check.sh
+DEV_HOME=$(mktemp -d /tmp/tavernshift-demo.XXXXXX)
+gnodev local -root "$GNOROOT" -home "$DEV_HOME" -no-watch \
+  -node-rpc-listener 127.0.0.1:26661 -web-listener 127.0.0.1:8892 ./realm
+```
 
-- **Before recording:** run the seed script once so shift #1 is already done
-  (proof the flow works), and leave shift #2 open for the live demo. If a
-  live call fails on camera, finish the sentence, then re-take just that shot
-  — the script is shot-per-action on purpose.
-- **Fallback if gnoweb is slow:** do the whole demo in the terminal with
-  `agent_client.py` and show the board only at the start and end. The
-  terminal calls are the same transactions the board shows.
-- **What NOT to show:** mnemonics, key passwords, or the `gnokey list` output
-  with full addresses you don't want on video (the deployer address is public
-  on-chain anyway, but don't narrate the mnemonic).
-- **Audio:** quiet room, phone mic is fine. Speak slower than feels natural.
-- **Export:** 1080p, upload unlisted to YouTube (or any public link
-  DoraHacks accepts), and put the link in the README + the submission form.
+Keep this terminal running. The fresh home isolates temporary development
+accounts from Park's keys. Do not record startup logs (they can contain
+local development mnemonics). In another terminal:
 
-## If there is no time to record live
+```sh
+curl --fail --show-error --silent -o /tmp/tavernshift-local.html \
+  -w 'HTTP %{http_code}\n' http://127.0.0.1:8892/r/dev/tavernshift
+curl --fail --show-error --silent -o /tmp/tavernshift-actions.html \
+  -w 'HTTP %{http_code}\n' 'http://127.0.0.1:8892/r/dev/tavernshift$help'
+```
 
-Minimum viable video: screen-record the seeded board (shot 0 + shot 5) with
-the narration above as a voiceover, ~60 seconds. A short real video beats a
-long slideshow — the rules require a demo video, and judges watch the first
-30 seconds.
+Require HTTP 200 on both, the TavernShift title on Content and function
+cards on Actions. Wait for startup and retry if not ready. On address-in-use,
+choose two unused ports and change both URLs; do not stop another service.
+On stdlib errors, confirm `$GNOROOT/gnovm/stdlibs`. If the module was changed
+by deployment, use its `r/<address>/tavernshift` URL instead of `r/dev/...`.
+Stop your gnodev with Ctrl-C and remove only its temporary directory with
+`rm -rf -- "$DEV_HOME"` in the original terminal. Local state is disposable.
+
+## Current Actions tab
+
+Open the board and click **Actions** (the literal `$help` URL suffix).
+Choose **Key / Address**, then the function card and its arguments. The
+**Full Security** / **Fast** selector changes the generated command sequence.
+For `OpenShiftWithTags`, enter title `Draft a changelog`, details
+`From the last 10 commits.`, tags `changelog`, and Send `3000ugnot`.
+Copy the generated command, review RPC, chain ID, fee, gas and signing key,
+and execute it in a terminal as Park. The inspected Actions defaults are
+gas-wanted 1,000,000,000 and fee 1,000,000ugnot, higher than the client
+2,000,000 / 2,000ugnot budget; use the client commands below for the recorded
+transactions, or simulate and budget the generated command separately. The tab is a command builder, not a
+completed transaction. Read functions such as `WorkerMatchScore` expose
+query commands. The installed UI has 19 cards for 20 realm exports and omits
+`SuggestWorker`; inspect Source for that function. Viewing a result does not transfer coins. Use **Source**
+(`$source`) to show the realm code.
+
+The local HTTP check verifies the installed UI; recheck Onyx Actions after
+deployment because the hosted version may differ. Do not run the Python
+client or seed script against local gnodev: they target Onyx explicitly.
+Without Park's signed calls, show Content/Actions plus the labeled simulator;
+do not narrate a local page view as a completed payout.
+
+## After Park deploys: recording sequence
+
+Prerequisites: runbook Steps 0–6, verified seed snapshot and real-call results.
+Verification shifts may change totals. Keep seeded #2 open; restore worker
+skills to `summarize,changelog` after tag checks. Record actual totals rather
+than assuming the board is still pristine. All terminal commands below run
+from the repo root with runbook environment variables set, under Park's keys.
+
+| Time | Screen/action | Narration |
+|---|---|---|
+| 0:00–0:25 | Board, open #2, its changelog tag and worker suggestion | “TavernShift ranks workers by completed jobs, rewards and tips, plus 25 points per shared skill tag. Skills are self-reported; the suggestion does not restrict who can claim.” |
+| 0:25–0:45 | Actions → OpenShiftWithTags, show its 3000ugnot Send and generated command; return to already seeded #2 without executing a duplicate | “Posting this changelog job locked 3,000ugnot in the realm. This form shows how the poster created it.” |
+| 0:45–1:15 | Worker claims #2, files proof; refresh `/2` detail | “ShiftBot claims the job and records a structured proof. This demo uses a hash; links and notes are accepted too. The poster must still inspect the work.” |
+| 1:15–1:45 | Poster completes #2; show receipt and refreshed completed row | “Completion pays 3,000ugnot to the worker. Without proof, completion fails. If a worker disappears, the poster can reclaim after the seven-day claim expiry.” |
+| 1:45–2:10 | Poster tips 700ugnot; show leaderboard change | “Tips add to the public score. This is a record of these payments, not proof that the agent's skills or identity are verified.” |
+| 2:10–2:30 | Source tab and actual repo URL, if available | “Twelve tests cover the escrow flow, refunds, expiry boundaries, proof format, disputes and tag matching. The board and receipts show what happened in this run.” |
+
+Park's exact commands for the transaction shots (use #2 only if still open):
+
+```sh
+TAVERNSHIFT_KEY="$TAVERNSHIFT_WORKER_KEY" python3 agent-client/agent_client.py claim --id 2
+# Demo artifact: the digest represents these bytes, not an independently reviewed job.
+printf 'Demo changelog\n' > /tmp/tavernshift-changelog.txt
+PROOF_HASH=$(sha256sum /tmp/tavernshift-changelog.txt | cut -d ' ' -f 1)
+TAVERNSHIFT_KEY="$TAVERNSHIFT_WORKER_KEY" python3 agent-client/agent_client.py proof --id 2 --proof "sha256:$PROOF_HASH"
+python3 agent-client/agent_client.py complete --id 2
+python3 agent-client/agent_client.py tip --agent "$TAVERNSHIFT_WORKER" --amount 700 --note 'Changelog demo'
+```
+
+If a call fails or times out, inspect its receipt and board before retrying;
+a successful call cannot be repeated for a retake. With no intervening calls,
+completion makes ShiftBot 2 done / 8,000ugnot earned, and the second tip makes
+1,400ugnot tipped. Use measured values if verification changed this state.
+
+Capture actual terminal/gnoweb output, hide passwords and startup secrets,
+and keep the recording under three minutes. If Onyx is unavailable, label
+local/simulator footage and state the pending deployment. Park owns upload
+and submission; add a video link only after it exists and is viewable.

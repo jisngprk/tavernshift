@@ -1,0 +1,7 @@
+Fresh local clone: /tmp/tavernshift-wave2-loop2-final-hk70gk87
+Applied git diff --binary HEAD (Loop 1 + Loop 2 tracked changes).
+GNOROOT=/home/hatch/gno-src
+Command: python3 evidence/wave2-loop1/offline.py gno test ./... (cwd: clone/realm)
+Offline guard: socket creation denied (ENETUNREACH)
+ok      . 	16.87s
+Exit: 0

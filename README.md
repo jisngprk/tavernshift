@@ -140,9 +140,37 @@ dependencies are now vendored under `vendor/` and the repo root has a
 `gno test ./...` inside `realm/` passes with no network**. See
 `vendor/VENDOR.md` for provenance and `scripts/vendor-sync.sh` to refresh.
 `scripts/check.sh` is the same gate in one command; it also handles the
-v1.8.0 binary's baked-in stdlib path (`/__w/gno/gno`, symlinked when the
-local Gno source tree exists).
+v1.8.0 binary's baked-in stdlib path by setting `GNOROOT` to
+`$HOME/gno-src` when available (an explicit `GNOROOT` takes precedence).
 Verified 2026-12-11: **12/12 tests pass, `gno lint` clean.**
+
+Wave 2 Loop 1 reproduced a missing standard-library path in a separate
+clone. Setting `GNOROOT` fixed it; vendored package resolution needed no
+change. The clone was made with `git clone --no-hardlinks --quiet .
+/tmp/tavernshift-wave2-loop1` at `47ed6f9`, then received the uncommitted
+boundary-test and check-script updates. Exact offline command (2026-12-11):
+
+```sh
+export PATH="$HOME/.gno/bin:$PATH"
+export GNOROOT="$HOME/gno-src"
+cd /tmp/tavernshift-wave2-loop1/realm
+python3 /home/hatch/workspace/hackathons/gnome-tavern/evidence/wave2-loop1/offline.py gno test ./...
+```
+
+Output (exit 0):
+
+```text
+Offline guard: socket creation denied (ENETUNREACH)
+ok      . 	10.13s
+```
+
+The Linux seccomp helper blocks socket creation before executing Gno.
+`scripts/check.sh` also passed: fmt clean, lint clean, **12/12 tests**,
+agent-client syntax, `ALL CHECKS PASSED`. `TestClaimExpiry` now checks
+1 ns before, exactly at, and 1 ns after expiry; only the last refunds.
+The static audit counted **16** function names in `scripts/verify_live.sh`.
+Full logs: [Wave 2 Loop 1 evidence](evidence/wave2-loop1/README.md).
+
 The board `Render` was also verified end-to-end over HTTP with `gnodev`
 (local chain + gnoweb): title, stats, open shifts, recently completed,
 how-to, and leaderboard all render.

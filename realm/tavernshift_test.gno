@@ -246,12 +246,23 @@ func TestClaimExpiry(cur realm, t *testing.T) {
 		ReclaimShift(cross(cur), id)
 	})
 
-	// Move the stored deadline into the past (fixed test clock) and
-	// reclaim: the poster is refunded in real coins and the shift closes.
+	// The VM clock is fixed. Move the deadline around now to exercise
+	// strict After semantics: reject 1 ns before and exactly at expiry.
 	testing.SetRealm(testing.NewUserRealm(poster))
-	s.ExpiresAt = time.Unix(1, 0)
 	posterBefore := ugnotBalance(poster)
 	realmBefore := ugnotBalance(chain.PackageAddress("gno.land/r/dev/tavernshift"))
+	for _, offset := range []time.Duration{time.Nanosecond, 0} {
+		s.ExpiresAt = time.Now().Add(offset)
+		uassert.AbortsWithMessage(t, cur, "shift claim has not expired", func() {
+			ReclaimShift(cross(cur), id)
+		})
+		uassert.Equal(t, "claimed", mustShift(id).Status)
+		uassert.Equal(t, posterBefore, ugnotBalance(poster))
+		uassert.Equal(t, realmBefore, ugnotBalance(chain.PackageAddress("gno.land/r/dev/tavernshift")))
+	}
+
+	// Just after expiry (1 ns), refund the poster and close the shift.
+	s.ExpiresAt = time.Now().Add(-time.Nanosecond)
 	ReclaimShift(cross(cur), id)
 	uassert.Equal(t, "expired", mustShift(id).Status)
 	uassert.Equal(t, "", mustShift(id).Worker.String())

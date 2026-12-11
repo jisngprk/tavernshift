@@ -13,8 +13,9 @@
 ## 0. 전제
 - Gno 툴체인 v1.8.0 설치됨 (`~/.gno/bin`, `gno version` 확인 완료 2026-12-11)
 - 테스트: `gno test` 12/12 통과 (phase 2에서 3개 → 7개, 평가 루프 1에서 8개, 루프 2에서 11개, 루프 3에서 12개로 확대, `scripts/check.sh`로 실행)
-  — 로컬 `~/gno-src` 트리 안에서 실행, p/ 패키지 해석이 메인넷 RPC 경유
-  다운로드에 실패하므로 로컬 트리에서만 테스트 가능, RESEARCH.md 참조
+  — Wave 2 Loop 1: 별도 `/tmp` 복제본에서 소켓 생성을 차단하고 통과.
+  `vendor/` + `gnowork.toml`로 패키지를 로컬 해석하며, v1.8.0 stdlib 경로는
+  `GNOROOT="$HOME/gno-src"`로 지정. 명령·출력은 README §Tests 참조.
 - gnoweb Render 로컬 검증 완료 (phase 2, `gnodev` HTTP 확인)
 
 ## 1. 키 생성 (Park 직접, 브라우저/터미널)

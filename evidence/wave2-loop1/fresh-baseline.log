@@ -1,0 +1,28 @@
+/tmp/tavernshift-wave2-loop1/realm/tavernshift.gno:71:2: package strconv is not in std (/__w/gno/gno/gnovm/stdlibs/strconv)
+/tmp/tavernshift-wave2-loop1/realm/tavernshift_test.gno:6:2: package strings is not in std (/__w/gno/gno/gnovm/stdlibs/strings)
+FAIL    . 	[setup failed]
+/tmp/tavernshift-wave2-loop1/vendor/gno.land/p/nt/markdown/sanitize/v0/sanitize.gno:278:2: package html is not in std (/__w/gno/gno/gnovm/stdlibs/html)
+FAIL    ./../vendor/gno.land/p/nt/markdown/sanitize/v0 	[setup failed]
+/tmp/tavernshift-wave2-loop1/vendor/gno.land/p/nt/testutils/v0/crypto.gno:3:8: package crypto/bech32 is not in std (/__w/gno/gno/gnovm/stdlibs/crypto/bech32)
+FAIL    ./../vendor/gno.land/p/nt/testutils/v0 	[setup failed]
+/tmp/tavernshift-wave2-loop1/vendor/gno.land/p/nt/uassert/v0/uassert.gno:5:2: package errors is not in std (/__w/gno/gno/gnovm/stdlibs/errors)
+FAIL    ./../vendor/gno.land/p/nt/uassert/v0 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/strings: open /__w/gno/gno/gnovm/stdlibs/strings: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/strings 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/strconv: open /__w/gno/gno/gnovm/stdlibs/strconv: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/strconv 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/html: open /__w/gno/gno/gnovm/stdlibs/html: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/html 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/crypto/bech32: open /__w/gno/gno/gnovm/stdlibs/crypto/bech32: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/crypto/bech32 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/errors: open /__w/gno/gno/gnovm/stdlibs/errors: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/errors 	[setup failed]
+/tmp/tavernshift-wave2-loop1/vendor/gno.land/p/nt/ufmt/v0/ufmt.gno:10:2: package io is not in std (/__w/gno/gno/gnovm/stdlibs/io)
+/tmp/tavernshift-wave2-loop1/vendor/gno.land/p/nt/ufmt/v0/ufmt.gno:13:2: package unicode/utf8 is not in std (/__w/gno/gno/gnovm/stdlibs/unicode/utf8)
+FAIL    ./../vendor/gno.land/p/nt/ufmt/v0 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/io: open /__w/gno/gno/gnovm/stdlibs/io: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/io 	[setup failed]
+/__w/gno/gno/gnovm/stdlibs/unicode/utf8: open /__w/gno/gno/gnovm/stdlibs/unicode/utf8: no such file or directory (type: *fs.PathError)
+FAIL    ./../../../__w/gno/gno/gnovm/stdlibs/unicode/utf8 	[setup failed]
+FAIL
+FAIL: 14 build errors, 0 test errors

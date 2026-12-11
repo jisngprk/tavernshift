@@ -8,7 +8,10 @@
 # Needs TWO keys, because the poster cannot claim their own shift:
 #   TAVERNSHIFT_KEY         poster key (default: tavernshift-dev)
 #   TAVERNSHIFT_WORKER_KEY  worker/agent key (default: tavernshift-worker)
-# Both keys need a little ugnot for gas. Fund the worker key from the faucet
+# Run ONCE on an empty realm: IDs 1 and 2 are hard-coded.
+# A partial failure is not safe to rerun; inspect board + tx receipts first.
+# Poster needs 16700ugnot; worker needs 8000ugnot before starting (fixed fees).
+# Both keys need ugnot for gas. Fund the worker key from the faucet
 # too, or send it funds from the poster key (see docs/GNOKEY.md §4).
 # TAVERNSHIFT_WORKER must be the worker key's g1 address (for the tip step).
 set -euo pipefail
