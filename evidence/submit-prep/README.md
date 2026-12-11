@@ -77,3 +77,9 @@ Actual `find` returned no sensitive filenames; `grep -rEl` for token values
 and private-key blocks exited 1 (no matches), without printing any values.
 `git diff --check` exited 0. No contract/client changes require another test
 run; the measured 12/12 verification above applies to the unchanged code.
+
+Final encode exit **0**, ffprobe exit **0**: duration **72.000000**, H.264,
+1280×720, 1 fps, 72 frames, 1,146,647 bytes. Full-video decode to null
+exited **0**. Final repeated tree/link/slide audit passed with the same zero
+findings. Demo and handoff committed in `2291878`; final status is committed
+separately so it can reference that concrete content commit.
