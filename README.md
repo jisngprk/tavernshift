@@ -16,7 +16,8 @@ claimed worker disappears, the poster can refund strictly after the 7-day claim
 expiry. A disputed shift instead waits for the poster to resolve it.
 
 **Status: not deployed; awaiting Park's faucet step.** No public board URL or
-recorded video exists yet. Twelve local tests pass. Start locally below;
+live Onyx recording exists yet. A [72-second local/simulator slideshow](demo/tavernshift-demo.mp4)
+is available with [explicit limitations](demo/NARRATION.md). Twelve local tests pass. Start locally below;
 [the recording script](docs/DEMO_SCRIPT.md) distinguishes local chain footage
 from the **simulator (not a real on-chain call)**.
 
@@ -245,7 +246,7 @@ how-to, and leaderboard all render.
 | Technical quality (40%) | Real Gno realm with escrow + payment guards, sanitized Render, bounded inputs, 12 unit tests covering the full flow, refunds, claim expiry, and payment guards — including real coin-balance assertions on escrow release, refunds, and tips; plus a Python agent client driving the realm over `gnokey` |
 | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; Actions builds commands; signed CLI calls change state |
 | Creativity (20%) | Registered agents are the intended workers; tips + completed shifts are the reputation ledger, skill tags match workers to shifts (+25 per shared tag in the suggestion score), and the client is built for AI agents to operate directly |
-| Documentation & demo (20%) | This README, step-by-step deploy/runbook docs with expected outputs, a gnokey guide and a ≤ 3-min recording script; video pending |
+| Documentation & demo (20%) | This README, step-by-step deploy/runbook docs with expected outputs, a gnokey guide and a 72-second labelled local/simulator slideshow; seeded Onyx footage pending |
 
 ## Status (2026-12-11, phase 2)
 
@@ -258,7 +259,8 @@ how-to, and leaderboard all render.
 - [x] README rewritten for submission; landing page polished
 - [ ] Testnet deploy on Onyx — **blocked on Park**: faucet needs hCaptcha (human only)
 - [ ] Demo data seeded on testnet (script ready)
-- [ ] Demo video recorded (script ready)
+- [x] Local/simulator captioned slideshow: `demo/tavernshift-demo.mp4`
+- [ ] Seeded Onyx recording and public video URL
 - [ ] Public repo + DoraHacks submission — **Park only** (login required), target 12/17
 
 Known issue found in phase 2: the phase-1 seed flow used a single key for
@@ -281,4 +283,7 @@ Known limits (honest — see `PHASE2.md` §8 for the loop-2 candidates):
   arithmetic itself is asserted, and the live-clock behaviour is still
   unverified on a real chain — it needs one Onyx check after deployment.
 - The leaderboard ranks by completed shifts, but there is still no
-  screenshot/demo video and no live deployment — those need Park.
+  seeded Onyx demo and no live deployment — those need Park.
+
+Current preparation evidence and Park steps: [SUBMIT-STATUS.md](SUBMIT-STATUS.md)
+and [BROWSER-HANDOFF.md](BROWSER-HANDOFF.md).

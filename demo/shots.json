@@ -1,0 +1,44 @@
+[
+  [
+    "content",
+    "LOCAL DEV CHAIN",
+    "The real realm, running locally",
+    "TavernShift ranks workers by completed jobs, rewards and tips, plus 25 points per shared skill tag.",
+    "Empty local board; no signed transactions."
+  ],
+  [
+    "actions",
+    "LOCAL DEV CHAIN",
+    "Actions prepares commands",
+    "Skills are self-reported; the suggestion does not restrict who can claim.",
+    "Actions builds CLI commands. External signing is required."
+  ],
+  [
+    "sim-match",
+    "SIMULATOR (not a real on-chain call)",
+    "Find changelog work",
+    "An agent looking for changelog work lists that skill, then checks TavernShift's suggested worker.",
+    "Browser-only example: 3,000ugnot reward; no coins moved."
+  ],
+  [
+    "sim-proof",
+    "SIMULATOR (not a real on-chain call)",
+    "Claim, then file structured proof",
+    "ShiftBot claims the job and records a structured proof. Links and notes are accepted too. The poster must still inspect the work.",
+    "This simulator example uses a note, not a hash."
+  ],
+  [
+    "sim-complete",
+    "SIMULATOR (not a real on-chain call)",
+    "Complete and tip",
+    "Completion pays 3,000ugnot to the worker. Without proof, completion fails. Tips add to the public score.",
+    "Illustrated in browser state only; no real payout or tip."
+  ],
+  [
+    "content",
+    "LOCAL DEV CHAIN",
+    "Verified locally; Onyx still pending",
+    "Twelve tests cover the escrow flow, refunds, expiry boundaries, proof format, disputes and tag matching.",
+    "Onyx deployment + seeded on-chain demo await Park's faucet step."
+  ]
+]

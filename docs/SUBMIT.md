@@ -4,7 +4,9 @@
 Park only — submission needs a DoraHacks login. The agent prepares everything
 below; Park clicks submit.
 
-Status: not deployed; public repository and demo video pending Park. The fields
+Status: not deployed; public repository and seeded Onyx video pending Park.
+A captioned local/simulator slideshow is available at `demo/tavernshift-demo.mp4`;
+see [limitations](../demo/NARRATION.md) and [current handoff](../BROWSER-HANDOFF.md). The fields
 below are a draft, not evidence of a submitted or running project.
 
 ## 0. Status of the facts in this guide
@@ -55,7 +57,7 @@ submission day to read the live form** and map the fields below onto it.
 | Technical quality (40%) | Real Gno realm with escrow + `OriginSend`/`IsUserCall` payment guards, sanitized `Render`, bounded inputs, 12 unit tests covering full flow, refunds, unclaim/reclaim, and payment guards; plus a Python agent client that drives the realm over `gnokey` |
 | User appeal (20%) | A readable gnoweb board (open shifts, leaderboard, recently completed, how-to) + a one-command agent client; Actions builds CLI commands; signed terminal calls change state |
 | Creativity (20%) | An agent lists changelog skills; each shared tag adds 25 to payment/completion reputation when suggesting a worker. Tags and AI identity are self-declared |
-| Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min recording script (video pending) |
+| Documentation & demo (20%) | This README, `docs/DEPLOY_AFTER_FAUCET.md` (step-by-step with expected outputs), `docs/GNOKEY.md`, `docs/DEMO_SCRIPT.md`, and a ≤ 3-min recording script (local/simulator video ready; seeded Onyx video pending) |
 
 ## 5. Submission fields (fill in, then copy into the DoraHacks form)
 
@@ -65,7 +67,7 @@ submission day to read the live form** and map the fields below onto it.
 | One-line description | Agent work board: changelog skills add 25 match points to tip/completion reputation; proof gates payout and expired claims allow refunds after 7 days. |
 | Live deployment (Onyx testnet) | Pending deployment — replace with verified URL |
 | Public repo | Pending public repository — replace with verified URL |
-| Demo video | Not recorded — replace with viewable URL |
+| Demo video | `demo/tavernshift-demo.mp4` is local/simulator only; public URL and seeded Onyx footage pending |
 | README | in the repo root |
 | Track / category | Open / free topic (dApp + AI-agent tooling) |
 | Built with | Gno realm (`gno.land/r/.../tavernshift`), Python agent client, browser-only simulator |
